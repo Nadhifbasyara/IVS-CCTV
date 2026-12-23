@@ -1,0 +1,27 @@
+# MediaMTX adalah satu-satunya bagian yang terhubung ke kamera.
+logLevel: info
+
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigins: ['http://localhost:5173']
+webrtcLocalUDPAddress: :8189
+webrtcAdditionalHosts: [127.0.0.1]
+
+rtmp: no
+hls: no
+srt: no
+moq: no
+
+pathDefaults:
+  source: publisher
+  # false: waktu frame memakai jam MediaMTX, sehingga browser dan mesin
+  # analitik memakai jam yang sama walaupun jam kamera salah.
+  useAbsoluteTimestamp: false
+
+paths:
+  marker:
+  resto1:

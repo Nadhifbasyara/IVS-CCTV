@@ -1,0 +1,51 @@
+# Lingkungan laptop. Belum ada login, jadi semua port hanya dibuka di komputer ini.
+x-publisher: &publisher
+  image: bluenviron/mediamtx:1.23.0-ffmpeg
+  entrypoint: ffmpeg
+  restart: always
+  depends_on: [mediamtx]
+
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1.23.0
+    restart: unless-stopped
+    volumes:
+      - ./infra/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - 127.0.0.1:8554:8554
+      - 127.0.0.1:8889:8889
+      - 127.0.0.1:8189:8189/udp
+
+  # Kotak merah yang bergerak 200 piksel per detik, untuk mengukur sinkronisasi.
+  publisher-marker:
+    <<: *publisher
+    command: >-
+      -hide_banner -loglevel warning -re
+      -f lavfi -i "color=gray:s=1280x720:r=15[bg];color=red:s=100x100:r=15[sq];[bg][sq]overlay=x='mod(t*200,1180)':y=310"
+      -c:v libx264 -preset veryfast -pix_fmt yuv420p -bf 0 -g 30 -b:v 2M
+      -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/marker
+
+  # media/resto1.mp4 sudah disiapkan 720p, 15 FPS, H.264 tanpa B-frame (lihat README).
+  publisher-resto1:
+    <<: *publisher
+    volumes:
+      - ./media:/media:ro
+    command: >-
+      -hide_banner -loglevel warning -re -stream_loop -1 -i /media/resto1.mp4
+      -an -c:v copy
+      -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/resto1
+
+  web:
+    image: node:24-slim
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_USE_POLLING: "1"
+    volumes:
+      - ./web:/app
+      - web_modules:/app/node_modules
+    ports:
+      - 127.0.0.1:5173:5173
+
+volumes:
+  web_modules:
