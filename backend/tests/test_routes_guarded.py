@@ -12,4 +12,4 @@ def test_every_api_route_is_guarded(app, client):
             response = client.request(method, path.format(store_id=1, user_id=1, camera_id=1, zone_id=1), json=body)
             assert response.status_code == 401, f"{method} {path}"
             checked += 1
-    assert checked >= 22
+    assert checked >= 23

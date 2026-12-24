@@ -1,8 +1,9 @@
 import json
+from datetime import UTC, datetime, time
 
 import pytest
 
-from app.models import Role, Zone, ZoneKind
+from app.models import Alert, AlertKind, Role, WorkAreaPeriod, Zone, ZoneKind
 from app.zones import check_shape
 from tests.conftest import SQUARE
 from tests.helpers import login_as
@@ -86,7 +87,17 @@ def test_zone_list_covers_only_that_store(client, shop, make_store, make_camera,
     zone = make_zone(camera, name="Meja 1")
     make_zone(make_camera(make_store()))
     assert client.get(f"/api/stores/{store.id}/zones").json() == [
-        {"id": zone.id, "camera_id": camera.id, "name": "Meja 1", "kind": "table", "points": [list(p) for p in SQUARE]}
+        {
+            "id": zone.id,
+            "camera_id": camera.id,
+            "name": "Meja 1",
+            "kind": "table",
+            "points": [list(p) for p in SQUARE],
+            "alert_after_minutes": 5,
+            "empty_after_seconds": 10,
+            "starts_at": None,
+            "ends_at": None,
+        }
     ]
 
 
@@ -116,3 +127,78 @@ def test_deleting_camera_deletes_zones(client, db, shop, make_zone):
     make_zone(shop[1])
     assert client.delete(f"/api/cameras/{shop[1].id}").status_code == 204
     assert db.query(Zone).count() == 0
+
+
+@pytest.fixture
+def area(shop, make_zone):
+    return make_zone(shop[1], name="Kasir", kind=ZoneKind.work_area)
+
+
+@pytest.mark.parametrize("changes, status", [
+    ({"alert_after_minutes": 0}, 422),
+    ({"alert_after_minutes": 1}, 200),
+    ({"alert_after_minutes": 120}, 200),
+    ({"alert_after_minutes": 121}, 422),
+    ({"empty_after_seconds": 4}, 422),
+    ({"empty_after_seconds": 5}, 200),
+    ({"empty_after_seconds": 60}, 200),
+    ({"empty_after_seconds": 61}, 422),
+])
+def test_zone_settings_limits(client, area, changes, status):
+    response = client.patch(f"/api/zones/{area.id}", json=changes)
+    assert response.status_code == status
+    if status == 200:
+        assert changes.items() <= response.json().items()
+
+
+def test_zone_hours_come_in_pairs(client, db, area):
+    url = f"/api/zones/{area.id}"
+    message = "Isi jam mulai dan jam selesai, atau kosongkan keduanya"
+    half = client.patch(url, json={"starts_at": "08:00"})
+    assert (half.status_code, half.json()["detail"]) == (422, message)
+    assert client.patch(url, json={"starts_at": "08:00", "ends_at": "17:00"}).status_code == 200
+    # Yang sudah tersimpan ikut dihitung.
+    assert client.patch(url, json={"ends_at": None}).status_code == 422
+    assert client.patch(url, json={"ends_at": "18:00"}).status_code == 200
+    db.refresh(area)
+    assert (area.starts_at, area.ends_at) == (time(8), time(18))
+    assert client.patch(url, json={"starts_at": None, "ends_at": None}).status_code == 200
+
+
+def test_settings_only_for_work_area(client, shop, make_zone):
+    response = client.patch(f"/api/zones/{make_zone(shop[1]).id}", json={"alert_after_minutes": 5})
+    assert (response.status_code, response.json()["detail"]) == (422, "Pengaturan ini hanya untuk area kerja")
+
+
+def test_internal_zones(client, shop, make_store, make_camera, make_zone):
+    store, camera = shop
+    area = make_zone(camera, kind=ZoneKind.work_area, empty_after_seconds=20)
+    make_zone(camera, kind=ZoneKind.table)
+    make_zone(make_camera(store, enabled=False), kind=ZoneKind.work_area)
+    make_zone(make_camera(make_store(active=False)), kind=ZoneKind.work_area)
+    assert client.get("/internal/zones").status_code == 401
+    assert client.get("/internal/zones", headers={"Authorization": "Bearer rahasia"}).json() == [
+        {"id": area.id, "path": camera.path, "points": [list(p) for p in SQUARE], "empty_after_seconds": 20}
+    ]
+
+
+def test_deleting_zone_keeps_alert(client, db, shop, area, make_period):
+    now = datetime(2026, 12, 24, 3, tzinfo=UTC)
+    period = make_period(area, "empty", now, now)
+    alert = Alert(
+        store_id=shop[0].id,
+        kind=AlertKind.area_empty,
+        camera_id=shop[1].id,
+        zone_id=area.id,
+        period_id=period.id,
+        subject="Kasir",
+        source="sample",
+        started_at=now,
+        opened_at=now,
+    )
+    db.add(alert)
+    db.commit()
+    assert client.delete(f"/api/zones/{area.id}").status_code == 204
+    assert db.query(WorkAreaPeriod).count() == 0
+    db.refresh(alert)
+    assert (alert.subject, alert.zone_id, alert.period_id) == ("Kasir", None, None)

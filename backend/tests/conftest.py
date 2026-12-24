@@ -16,10 +16,11 @@ from app import security
 from app.db import make_engine
 from app.main import create_app
 from app.media import MediaServerError
-from app.models import Base, Camera, Role, Store, User, Zone, ZoneKind
+from app.models import Base, Camera, Role, Store, User, WorkAreaPeriod, Zone, ZoneKind
 from app.settings import Settings
 
-TEST_DB = "ivs_test"
+# Bisa diganti supaya beberapa bagian tes berjalan bersamaan tanpa berbagi database.
+TEST_DB = os.environ.get("TEST_DB", "ivs_test")
 SQUARE = [(0.1, 0.1), (0.4, 0.1), (0.4, 0.4), (0.1, 0.4)]
 
 # Hash murah supaya tes cepat. Hash di aplikasi tetap memakai pengaturan bawaan.
@@ -177,11 +178,29 @@ def make_camera(db):
 def make_zone(db):
     number = itertools.count(1)
 
-    def make(camera, name=None, kind=ZoneKind.table, points=SQUARE):
+    def make(camera, name=None, kind=ZoneKind.table, points=SQUARE, **fields):
         name = name or f"Zona {next(number)}"
-        zone = Zone(store_id=camera.store_id, camera_id=camera.id, name=name, kind=kind, points=points)
+        zone = Zone(store_id=camera.store_id, camera_id=camera.id, name=name, kind=kind, points=points, **fields)
         db.add(zone)
         db.commit()
         return zone
+
+    return make
+
+
+@pytest.fixture
+def make_period(db):
+    def make(zone, status, started_at, until_at, observed_at=None, source="sample"):
+        period = WorkAreaPeriod(
+            zone_id=zone.id,
+            status=status,
+            source=source,
+            started_at=started_at,
+            until_at=until_at,
+            observed_at=observed_at or until_at,
+        )
+        db.add(period)
+        db.commit()
+        return period
 
     return make

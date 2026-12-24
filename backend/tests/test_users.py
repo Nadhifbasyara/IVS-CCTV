@@ -100,3 +100,10 @@ def test_username_format(client, store, admin, username):
     response = client.post(f"/api/stores/{store.id}/users", json=body(username=username))
     assert response.status_code == 422
     assert response.json()["detail"].startswith("Username 3-50 karakter")
+
+
+def test_telegram_on_for_admin_only(make_store, make_user):
+    store = make_store()
+    assert make_user(Role.admin, store).telegram_enabled
+    assert not make_user(Role.employee, store).telegram_enabled
+    assert not make_user(Role.superadmin).telegram_enabled

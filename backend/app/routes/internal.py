@@ -7,11 +7,13 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.requests import HTTPConnection
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import select
 
 from app.access import may_watch
 from app.analytics_status import Source
 from app.db import Db
 from app.media import CAMERA_PREFIX, active_cameras
+from app.models import Zone, ZoneKind
 from app.viewers import MEDIA_SECONDS, ViewersDep
 
 TEST_PREFIX = "test/"
@@ -36,6 +38,13 @@ class BoxPacket(BaseModel):
     rtp: int
     boxes: list[Box]
     source: Source
+
+
+class ZoneConfig(BaseModel):
+    id: int
+    path: str
+    points: list[tuple[float, float]]
+    empty_after_seconds: int
 
 
 class MediaRequest(BaseModel):
@@ -92,6 +101,18 @@ def media_auth(body: MediaRequest, request: Request, viewers: ViewersDep, db: Db
 def cameras(db: Db, request: Request) -> list[dict[str, str]]:
     base = request.app.state.settings.media_rtsp_url
     return [{"path": camera.path, "rtsp_url": f"{base}/{camera.path}"} for camera in active_cameras(db)]
+
+
+@router.get("/zones", dependencies=[Depends(_engine_only)])
+def zones(db: Db) -> list[ZoneConfig]:
+    paths = {camera.id: camera.path for camera in active_cameras(db)}
+    query = select(Zone).where(Zone.kind == ZoneKind.work_area, Zone.camera_id.in_(paths)).order_by(Zone.id)
+    return [
+        ZoneConfig(
+            id=zone.id, path=paths[zone.camera_id], points=zone.points, empty_after_seconds=zone.empty_after_seconds
+        )
+        for zone in db.scalars(query)
+    ]
 
 
 @router.websocket("/ingest")

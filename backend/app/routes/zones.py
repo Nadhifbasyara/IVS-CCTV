@@ -1,7 +1,8 @@
+from datetime import time
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from app.access import CurrentUser, get_camera, get_store, get_zone
@@ -11,6 +12,7 @@ from app.models import Zone, ZoneKind
 from app.zones import check_shape
 
 NAME_TAKEN = "Nama zona sudah dipakai di toko ini"
+WORK_AREA_SETTINGS = {"alert_after_minutes", "empty_after_seconds", "starts_at", "ends_at"}
 
 router = APIRouter(prefix="/api")
 
@@ -29,6 +31,10 @@ class ZoneChanges(BaseModel):
 
     name: Name = ""
     points: Points = []
+    alert_after_minutes: Annotated[int, Field(ge=1, le=120)] = 5
+    empty_after_seconds: Annotated[int, Field(ge=5, le=60)] = 10
+    starts_at: time | None = None
+    ends_at: time | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -39,15 +45,17 @@ class ZoneChanges(BaseModel):
 
 
 class ZoneOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     camera_id: int
     name: str
     kind: ZoneKind
     points: Points
-
-
-def _out(zone: Zone) -> ZoneOut:
-    return ZoneOut(id=zone.id, camera_id=zone.camera_id, name=zone.name, kind=zone.kind, points=zone.points)
+    alert_after_minutes: int
+    empty_after_seconds: int
+    starts_at: time | None
+    ends_at: time | None
 
 
 def _check(kind: ZoneKind, points: Points) -> None:
@@ -60,7 +68,7 @@ def _check(kind: ZoneKind, points: Points) -> None:
 @router.get("/stores/{store_id}/zones")
 def list_zones(store_id: int, user: CurrentUser, db: Db) -> list[ZoneOut]:
     store = get_store(db, user, store_id, manage=False)
-    return [_out(zone) for zone in db.scalars(select(Zone).where(Zone.store_id == store.id).order_by(Zone.name))]
+    return [ZoneOut.model_validate(zone) for zone in db.scalars(select(Zone).where(Zone.store_id == store.id).order_by(Zone.name))]
 
 
 @router.post("/cameras/{camera_id}/zones", status_code=201)
@@ -70,7 +78,7 @@ def create_zone(camera_id: int, body: ZoneIn, user: CurrentUser, db: Db) -> Zone
     zone = Zone(store_id=camera.store_id, camera_id=camera.id, name=body.name, kind=body.kind, points=body.points)
     db.add(zone)
     commit_unique(db, NAME_TAKEN)
-    return _out(zone)
+    return ZoneOut.model_validate(zone)
 
 
 @router.patch("/zones/{zone_id}")
@@ -79,10 +87,14 @@ def change_zone(zone_id: int, body: ZoneChanges, user: CurrentUser, db: Db) -> Z
     changes = body.model_dump(exclude_unset=True)
     if "points" in changes:
         _check(zone.kind, changes["points"])
+    if zone.kind is not ZoneKind.work_area and changes.keys() & WORK_AREA_SETTINGS:
+        raise HTTPException(422, "Pengaturan ini hanya untuk area kerja")
     for field, value in changes.items():
         setattr(zone, field, value)
+    if (zone.starts_at is None) != (zone.ends_at is None):
+        raise HTTPException(422, "Isi jam mulai dan jam selesai, atau kosongkan keduanya")
     commit_unique(db, NAME_TAKEN)
-    return _out(zone)
+    return ZoneOut.model_validate(zone)
 
 
 @router.delete("/zones/{zone_id}", status_code=204)

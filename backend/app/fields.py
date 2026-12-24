@@ -23,6 +23,10 @@ LABELS = {
     "timezone": "Zona waktu",
     "kind": "Jenis zona",
     "points": "Titik zona",
+    "alert_after_minutes": "Batas kosong",
+    "empty_after_seconds": "Waktu tunggu",
+    "starts_at": "Jam mulai",
+    "ends_at": "Jam selesai",
 }
 
 

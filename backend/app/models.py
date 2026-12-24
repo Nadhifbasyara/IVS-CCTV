@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime, time
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, MetaData, UniqueConstraint, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, MetaData, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, validates
 
@@ -50,6 +50,10 @@ class User(Base):
     store_id: Mapped[int | None] = mapped_column(ForeignKey("stores.id"), index=True)
     active: Mapped[bool] = mapped_column(default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)
+    telegram_enabled: Mapped[bool] = mapped_column(
+        default=lambda context: context.get_current_parameters()["role"] is Role.admin, server_default="false"
+    )
 
     store: Mapped[Store | None] = relationship()
 
@@ -121,5 +125,124 @@ class Zone(Base):
     # Titik [x, y] bernilai 0-1. Aturan bentuknya ada di zones.py.
     points: Mapped[list[list[float]]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Hanya dipakai area kerja. Tanpa jam, mengikuti jam buka toko.
+    alert_after_minutes: Mapped[int] = mapped_column(default=5, server_default="5")
+    empty_after_seconds: Mapped[int] = mapped_column(default=10, server_default="10")
+    starts_at: Mapped[time | None]
+    ends_at: Mapped[time | None]
 
     camera: Mapped[Camera] = relationship()
+
+
+class AreaStatus(enum.StrEnum):
+    occupied = "occupied"
+    empty = "empty"
+
+
+class WorkAreaPeriod(Base):
+    """Ditulis mesin analitik. Status "tidak diketahui" tidak punya baris, melainkan celah."""
+
+    __tablename__ = "work_area_periods"
+    __table_args__ = (UniqueConstraint("zone_id", "started_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    zone_id: Mapped[int] = mapped_column(ForeignKey("zones.id", ondelete="CASCADE"))
+    status: Mapped[AreaStatus]
+    source: Mapped[str]
+    started_at: Mapped[datetime]
+    # Akhir status yang sudah pasti.
+    until_at: Mapped[datetime]
+    # Frame terakhir yang diperiksa.
+    observed_at: Mapped[datetime]
+
+
+class AlertKind(enum.StrEnum):
+    area_empty = "area_empty"
+    camera_offline = "camera_offline"
+
+
+class EndReason(enum.StrEnum):
+    filled = "filled"
+    unknown = "unknown"
+    off_duty = "off_duty"
+    online = "online"
+    removed = "removed"
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+    __table_args__ = (
+        Index(
+            "uq_alerts_open_zone",
+            "zone_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL AND kind = 'area_empty'"),
+        ),
+        Index(
+            "uq_alerts_open_camera",
+            "camera_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL AND kind = 'camera_offline'"),
+        ),
+        Index("ix_alerts_store", "store_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"))
+    kind: Mapped[AlertKind]
+    camera_id: Mapped[int | None] = mapped_column(ForeignKey("cameras.id", ondelete="SET NULL"))
+    zone_id: Mapped[int | None] = mapped_column(ForeignKey("zones.id", ondelete="SET NULL"))
+    period_id: Mapped[int | None] = mapped_column(ForeignKey("work_area_periods.id", ondelete="SET NULL"))
+    # Nama zona atau kamera saat alert dibuat, supaya riwayat tetap terbaca setelah dihapus.
+    subject: Mapped[str]
+    source: Mapped[str]
+    started_at: Mapped[datetime]
+    opened_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    end_reason: Mapped[EndReason | None]
+    read_at: Mapped[datetime | None]
+
+    store: Mapped[Store] = relationship()
+
+
+class MessageEvent(enum.StrEnum):
+    opened = "opened"
+    ended = "ended"
+
+
+class MessageStatus(enum.StrEnum):
+    pending = "pending"
+    sent = "sent"
+    failed = "failed"
+
+
+class AlertMessage(Base):
+    """Antrean pesan Telegram."""
+
+    __tablename__ = "alert_messages"
+    __table_args__ = (UniqueConstraint("alert_id", "user_id", "event"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    event: Mapped[MessageEvent]
+    status: Mapped[MessageStatus] = mapped_column(default=MessageStatus.pending, server_default="pending")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    next_try_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    sent_at: Mapped[datetime | None]
+
+    alert: Mapped[Alert] = relationship()
+    user: Mapped[User] = relationship()
+
+
+class TelegramLink(Base):
+    """Kode sekali pakai untuk menghubungkan akun. Satu pengguna punya paling banyak satu."""
+
+    __tablename__ = "telegram_links"
+
+    code_hash: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    expires_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship()
