@@ -25,6 +25,8 @@ export function useApi<T>(path: string | null, everyMs?: number) {
   }, [])
 
   useEffect(() => {
+    // Data diambil dari server, jadi state memang baru berubah setelah jawabannya datang.
+    // oxlint-disable-next-line react/set-state-in-effect
     void reload()
     const timer = everyMs ? setInterval(reload, everyMs) : undefined
     return () => {

@@ -11,6 +11,9 @@ type Item = { to: string; label: string; roles: Role[] }
 const ALL: Role[] = ['superadmin', 'admin', 'employee']
 const MENU: Item[] = [
   { to: '/live', label: 'Live', roles: ALL },
+  { to: '/pengaturan/kamera', label: 'Kamera', roles: ['superadmin', 'admin'] },
+  { to: '/pengaturan/pengguna', label: 'Pengguna', roles: ['superadmin', 'admin'] },
+  { to: '/toko', label: 'Semua toko', roles: ['superadmin'] },
   { to: '/akun', label: 'Akun', roles: ALL },
 ]
 
@@ -37,16 +40,18 @@ function SignedIn() {
           Menu
         </button>
         {user.role === 'superadmin' && activeStores.length > 0 ? (
-          <label className="store-picker">
-            <span className="visually-hidden">Toko</span>
-            <select value={store?.id} onChange={(event) => setStoreId(Number(event.target.value))}>
-              {activeStores.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <select
+            className="store-picker"
+            aria-label="Toko"
+            value={store?.id}
+            onChange={(event) => setStoreId(Number(event.target.value))}
+          >
+            {activeStores.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
         ) : (
           <strong className="store-name">{store?.name}</strong>
         )}

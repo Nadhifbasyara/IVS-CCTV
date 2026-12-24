@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import { api } from '../api/client'
+import type { Camera } from '../api/types'
+import { useApi } from '../api/useApi'
+import { CameraStatus } from '../components/CameraStatus'
+import { DialogForm } from '../components/DialogForm'
+import { FormField } from '../components/FormField'
+import { useSession } from '../session/session'
+
+const REFRESH_MS = 5000
+
+type Open = { kind: 'add' } | { kind: 'edit' | 'delete'; camera: Camera }
+
+export function CamerasPage() {
+  const { store } = useSession()
+  const { data: cameras, error, reload } = useApi<Camera[]>(store && `/stores/${store.id}/cameras`, REFRESH_MS)
+  const [open, setOpen] = useState<Open | null>(null)
+
+  if (!store) return <p>Belum ada toko. Tambahkan toko lebih dulu.</p>
+  const close = () => setOpen(null)
+  const addButton = (
+    <button className="primary" onClick={() => setOpen({ kind: 'add' })}>
+      Tambah kamera
+    </button>
+  )
+
+  return (
+    <>
+      <div className="page-title">
+        <h1>Kamera {store.name}</h1>
+        {cameras && cameras.length > 0 && addButton}
+      </div>
+      {error && <p className="notice notice-error">{error}</p>}
+      {!cameras && !error && <p>Memuat kamera…</p>}
+      {cameras?.length === 0 && (
+        <div className="empty">
+          <p>Belum ada kamera di toko ini.</p>
+          {addButton}
+        </div>
+      )}
+      <ul className="rows">
+        {cameras?.map((camera) => (
+          <li key={camera.id}>
+            <div>
+              <strong>{camera.name}</strong>
+              <div className="muted">{camera.host}</div>
+            </div>
+            <CameraStatus camera={camera} />
+            <div className="actions">
+              <button onClick={() => setOpen({ kind: 'edit', camera })}>Ubah</button>
+              <button className="danger" onClick={() => setOpen({ kind: 'delete', camera })}>
+                Hapus
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {open?.kind === 'add' && <CameraForm storeId={store.id} onClose={close} onSaved={reload} />}
+      {open?.kind === 'edit' && (
+        <CameraForm storeId={store.id} camera={open.camera} onClose={close} onSaved={reload} />
+      )}
+      {open?.kind === 'delete' && (
+        <DialogForm
+          title="Hapus kamera"
+          submitLabel="Hapus kamera"
+          danger
+          onClose={close}
+          onSubmit={async () => {
+            await api('DELETE', `/cameras/${open.camera.id}`)
+            await reload()
+          }}
+        >
+          <p>Kamera “{open.camera.name}” akan dihapus dan tidak bisa dikembalikan.</p>
+        </DialogForm>
+      )}
+    </>
+  )
+}
+
+type FormProps = { storeId: number; camera?: Camera; onClose: () => void; onSaved: () => Promise<void> }
+
+function CameraForm({ storeId, camera, onClose, onSaved }: FormProps) {
+  const [name, setName] = useState(camera?.name ?? '')
+  const [url, setUrl] = useState('')
+  const [enabled, setEnabled] = useState(camera?.enabled ?? true)
+
+  const save = async () => {
+    if (camera) {
+      await api('PATCH', `/cameras/${camera.id}`, { name, enabled, ...(url && { rtsp_url: url }) })
+    } else {
+      await api('POST', `/stores/${storeId}/cameras`, { name, rtsp_url: url })
+    }
+    await onSaved()
+  }
+
+  return (
+    <DialogForm title={camera ? 'Ubah kamera' : 'Tambah kamera'} onClose={onClose} onSubmit={save}>
+      <FormField label="Nama" value={name} onChange={setName} maxLength={100} required />
+      <FormField
+        label="Alamat kamera"
+        hint={camera ? 'Kosongkan jika tidak diganti' : 'Contoh: rtsp://admin:sandi@192.168.1.10:554/1'}
+        value={url}
+        onChange={setUrl}
+        autoComplete="off"
+        spellCheck={false}
+        required={!camera}
+      />
+      {camera && (
+        <label className="check">
+          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+          Kamera aktif
+        </label>
+      )}
+    </DialogForm>
+  )
+}
