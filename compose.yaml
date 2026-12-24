@@ -35,6 +35,20 @@ services:
       -an -c:v copy
       -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/resto1
 
+  engine:
+    build: ./engine
+    restart: unless-stopped
+    depends_on: [mediamtx]
+    environment:
+      CAMERA: marker
+      RTSP_URL: rtsp://mediamtx:8554/marker
+      BACKEND_URL: ws://backend:8000/ws/ingest
+      INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
+      LOG_PACKETS: ${LOG_PACKETS:-0}
+      DEBUG_OFFSET_MS: ${DEBUG_OFFSET_MS:-0}
+    volumes:
+      - ./engine:/app:ro
+
   web:
     image: node:24-slim
     working_dir: /app
