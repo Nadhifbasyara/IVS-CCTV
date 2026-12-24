@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import type { Store } from '../api/types'
 import { DialogForm } from '../components/DialogForm'
 import { FormField } from '../components/FormField'
+import { useTitle } from '../components/useTitle'
 import { useSession } from '../session/session'
 
 type Open = { kind: 'add' } | { kind: 'edit' | 'toggle'; store: Store }
@@ -14,6 +15,7 @@ const hour = (time: string) => time.slice(0, 5).replace(':', '.')
 export function StoresPage() {
   const { stores, reloadStores } = useSession()
   const [open, setOpen] = useState<Open | null>(null)
+  useTitle('Semua toko · IVS Restoran dan Kafe')
   const close = () => setOpen(null)
   const addButton = (
     <button className="primary" onClick={() => setOpen({ kind: 'add' })}>
@@ -41,14 +43,20 @@ export function StoresPage() {
               <div className="muted">{store.address || 'Alamat belum diisi'}</div>
               <div className="muted">
                 {store.opens_at && store.closes_at
-                  ? `Buka ${hour(store.opens_at)}-${hour(store.closes_at)}`
+                  ? `Buka ${hour(store.opens_at)}–${hour(store.closes_at)}`
                   : 'Jam buka belum diisi'}
               </div>
             </div>
             <span className="status">{store.active ? 'Aktif' : 'Nonaktif'}</span>
             <div className="actions">
-              <button onClick={() => setOpen({ kind: 'edit', store })}>Ubah</button>
-              <button className={store.active ? 'danger' : undefined} onClick={() => setOpen({ kind: 'toggle', store })}>
+              <button aria-label={`Ubah ${store.name}`} onClick={() => setOpen({ kind: 'edit', store })}>
+                Ubah
+              </button>
+              <button
+                className={store.active ? 'danger' : undefined}
+                aria-label={`${store.active ? 'Nonaktifkan' : 'Aktifkan'} ${store.name}`}
+                onClick={() => setOpen({ kind: 'toggle', store })}
+              >
                 {store.active ? 'Nonaktifkan' : 'Aktifkan'}
               </button>
             </div>

@@ -88,7 +88,7 @@ test('superadmin menambah toko beserta adminnya', async ({ page }) => {
   await dialog.getByLabel('Jam tutup').fill('22:00')
   await dialog.getByRole('button', { name: 'Simpan' }).click()
   const row = page.getByRole('listitem').filter({ hasText: storeName })
-  await expect(row).toContainText('08.00-22.00')
+  await expect(row).toContainText('08.00–22.00')
 
   await page.getByLabel('Toko', { exact: true }).selectOption({ label: storeName })
   await page.getByRole('link', { name: 'Pengguna' }).click()

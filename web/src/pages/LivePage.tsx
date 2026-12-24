@@ -5,8 +5,10 @@ import type { Camera, StoreInfo } from '../api/types'
 import { useApi } from '../api/useApi'
 import { CameraStatus } from '../components/CameraStatus'
 import { PeopleCount } from '../components/PeopleCount'
+import { StaleNotice } from '../components/StaleNotice'
+import { useTitle } from '../components/useTitle'
 import type { LayoutContext } from '../layout/AppLayout'
-import type { PlayerStatus } from '../live/health'
+import { forgetStatus, type PlayerStatus } from '../live/health'
 import { GRID_SIZES, gridPage, type GridSize } from '../live/layout'
 import { LivePlayer } from '../live/LivePlayer'
 import { storeClock, summarize, type Players, type Summary } from '../live/summary'
@@ -15,8 +17,6 @@ import { useSession } from '../session/session'
 
 const REFRESH_MS = 10_000
 const GRID_KEY = 'ivs.grid'
-
-const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' })
 
 type OnStatus = (id: number, status: PlayerStatus | undefined) => void
 
@@ -36,10 +36,9 @@ export function LivePage() {
     [reload],
   )
 
-  // Status lama tidak boleh tampak sebagai status sekarang.
   const cameras = (data ?? [])
     .filter((camera) => camera.enabled)
-    .map((camera): Camera => (error ? { ...camera, status: 'unknown' } : camera))
+    .map((camera) => (error ? forgetStatus(camera) : camera))
   const selected = cameras.find((camera) => camera.id === Number(cameraId))
   const summary = summarize(cameras, players, analytics)
   const warning = summary.problems.length > 0 ? `(${summary.problems.length} bermasalah) ` : ''
@@ -47,15 +46,22 @@ export function LivePage() {
 
   if (!store) return <p>Belum ada toko. Tambahkan toko lebih dulu.</p>
   if (!data) return <p>{error ?? 'Memuat kamera…'}</p>
-  if (cameras.length === 0) return <p>Belum ada kamera yang aktif di {store.name}.</p>
+  if (cameras.length === 0) {
+    return (
+      <div className="empty">
+        <p>Belum ada kamera yang aktif di {store.name}.</p>
+        {user.role === 'employee' ? (
+          <p>Hubungi admin toko untuk menambahkannya.</p>
+        ) : (
+          <Link to="/pengaturan/kamera">Atur kamera</Link>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="live">
-      {error && updatedAt && (
-        <p className="notice notice-error" role="status">
-          Status kamera tidak bisa diperbarui sejak {clock.format(updatedAt)}
-        </p>
-      )}
+      {error && updatedAt && <StaleNotice since={updatedAt} />}
       {analytics === 'stopped' && (
         <p className="notice notice-error" role="status">
           Deteksi orang berhenti. Video tetap berjalan, tetapi orang tidak dihitung.
@@ -95,17 +101,6 @@ export function LivePage() {
       )}
     </div>
   )
-}
-
-function useTitle(title: string | null) {
-  useEffect(() => {
-    if (title === null) return
-    const before = document.title
-    document.title = title
-    return () => {
-      document.title = before
-    }
-  }, [title])
 }
 
 function CameraCount({ cameraId }: { cameraId: number }) {

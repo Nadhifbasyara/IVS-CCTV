@@ -4,6 +4,7 @@ import type { User } from '../api/types'
 import { useApi } from '../api/useApi'
 import { DialogForm } from '../components/DialogForm'
 import { FormField } from '../components/FormField'
+import { useTitle } from '../components/useTitle'
 import { useSession } from '../session/session'
 import { ROLE_NAMES } from './roles'
 
@@ -13,6 +14,7 @@ export function UsersPage() {
   const { store, user: me } = useSession()
   const { data: users, error, reload } = useApi<User[]>(store && `/stores/${store.id}/users`)
   const [open, setOpen] = useState<Open | null>(null)
+  useTitle(store && `Pengguna · ${store.name}`)
   const [activating, setActivating] = useState<User | null>(null)
 
   if (!store) return <p>Belum ada toko. Tambahkan toko lebih dulu.</p>
@@ -54,14 +56,24 @@ export function UsersPage() {
             {/* Admin hanya mengelola pegawai. Aturan ini juga diperiksa server. */}
             {(me.role === 'superadmin' || user.role === 'employee') && (
               <div className="actions">
-                <button onClick={() => setOpen({ kind: 'rename', user })}>Ubah nama</button>
-                <button onClick={() => setOpen({ kind: 'password', user })}>Ganti sandi</button>
+                <button aria-label={`Ubah nama ${user.name}`} onClick={() => setOpen({ kind: 'rename', user })}>
+                  Ubah nama
+                </button>
+                <button aria-label={`Ganti sandi ${user.name}`} onClick={() => setOpen({ kind: 'password', user })}>
+                  Ganti sandi
+                </button>
                 {user.active ? (
-                  <button className="danger" onClick={() => setOpen({ kind: 'deactivate', user })}>
+                  <button
+                    className="danger"
+                    aria-label={`Nonaktifkan ${user.name}`}
+                    onClick={() => setOpen({ kind: 'deactivate', user })}
+                  >
                     Nonaktifkan
                   </button>
                 ) : (
-                  <button onClick={() => setActivating(user)}>Aktifkan</button>
+                  <button aria-label={`Aktifkan ${user.name}`} onClick={() => setActivating(user)}>
+                    Aktifkan
+                  </button>
                 )}
               </div>
             )}

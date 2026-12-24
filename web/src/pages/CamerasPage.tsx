@@ -5,6 +5,9 @@ import { useApi } from '../api/useApi'
 import { CameraStatus } from '../components/CameraStatus'
 import { DialogForm } from '../components/DialogForm'
 import { FormField } from '../components/FormField'
+import { StaleNotice } from '../components/StaleNotice'
+import { useTitle } from '../components/useTitle'
+import { forgetStatus } from '../live/health'
 import { useSession } from '../session/session'
 
 const REFRESH_MS = 5000
@@ -13,8 +16,9 @@ type Open = { kind: 'add' } | { kind: 'edit' | 'delete'; camera: Camera }
 
 export function CamerasPage() {
   const { store } = useSession()
-  const { data: cameras, error, reload } = useApi<Camera[]>(store && `/stores/${store.id}/cameras`, REFRESH_MS)
+  const { data: cameras, updatedAt, error, reload } = useApi<Camera[]>(store && `/stores/${store.id}/cameras`, REFRESH_MS)
   const [open, setOpen] = useState<Open | null>(null)
+  useTitle(store && `Kamera · ${store.name}`)
 
   if (!store) return <p>Belum ada toko. Tambahkan toko lebih dulu.</p>
   const close = () => setOpen(null)
@@ -30,7 +34,7 @@ export function CamerasPage() {
         <h1>Kamera {store.name}</h1>
         {cameras && cameras.length > 0 && addButton}
       </div>
-      {error && <p className="notice notice-error">{error}</p>}
+      {error && (updatedAt ? <StaleNotice since={updatedAt} /> : <p className="notice notice-error">{error}</p>)}
       {!cameras && !error && <p>Memuat kamera…</p>}
       {cameras?.length === 0 && (
         <div className="empty">
@@ -45,10 +49,16 @@ export function CamerasPage() {
               <strong>{camera.name}</strong>
               <div className="muted">{camera.host}</div>
             </div>
-            <CameraStatus camera={camera} />
+            <CameraStatus camera={error ? forgetStatus(camera) : camera} />
             <div className="actions">
-              <button onClick={() => setOpen({ kind: 'edit', camera })}>Ubah</button>
-              <button className="danger" onClick={() => setOpen({ kind: 'delete', camera })}>
+              <button aria-label={`Ubah ${camera.name}`} onClick={() => setOpen({ kind: 'edit', camera })}>
+                Ubah
+              </button>
+              <button
+                className="danger"
+                aria-label={`Hapus ${camera.name}`}
+                onClick={() => setOpen({ kind: 'delete', camera })}
+              >
                 Hapus
               </button>
             </div>

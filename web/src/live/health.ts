@@ -12,6 +12,9 @@ export function cameraHealth(camera: Camera, player?: PlayerStatus): Health {
   return { tone: 'unknown', text: 'Belum diketahui' }
 }
 
+/** Status yang gagal diperbarui tidak boleh tampak sebagai status sekarang. */
+export const forgetStatus = (camera: Camera): Camera => ({ ...camera, status: 'unknown' })
+
 export function playerNotice(camera: Camera, player: PlayerStatus): string | null {
   if (player === 'live') return null
   if (player === 'connecting') return 'Menghubungkan ke kamera…'

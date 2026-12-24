@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { FormField } from '../components/FormField'
 import { useSubmit } from '../components/useSubmit'
+import { useTitle } from '../components/useTitle'
 import { useSessionState } from '../session/session'
 
 export function LoginPage() {
@@ -11,11 +12,16 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const { busy, error, onSubmit } = useSubmit(() => login(username, password))
 
+  useTitle('Masuk · IVS Restoran dan Kafe')
+
   if (status === 'in') return <Navigate to={from} replace />
   return (
     <main className="login">
       <form className="panel" onSubmit={onSubmit}>
-        <h1>IVS Restoran dan Kafe</h1>
+        <h1>
+          <img src="/favicon.svg" alt="" width={40} height={40} />
+          IVS Restoran dan Kafe
+        </h1>
         {expired && !error && <p className="notice">Sesi habis, silakan masuk lagi</p>}
         {error && (
           <p className="notice notice-error" role="alert">

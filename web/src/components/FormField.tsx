@@ -17,7 +17,14 @@ export function FormField({ label, hint, value, onChange, ...input }: Props) {
         id={id}
         value={value}
         aria-describedby={hint && `${id}-hint`}
-        onChange={(event) => onChange(event.target.value)}
+        // Tanpa ini pesannya memakai bahasa browser.
+        onInvalid={({ currentTarget: field }) => {
+          if (field.validity.valueMissing) field.setCustomValidity(`${label} belum diisi`)
+        }}
+        onChange={(event) => {
+          event.target.setCustomValidity('')
+          onChange(event.target.value)
+        }}
       />
       {hint && (
         <small id={`${id}-hint`} className="muted">

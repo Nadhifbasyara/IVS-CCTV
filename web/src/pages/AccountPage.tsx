@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { api, ApiError } from '../api/client'
 import { FormField } from '../components/FormField'
 import { useSubmit } from '../components/useSubmit'
+import { useTitle } from '../components/useTitle'
 import { useSession } from '../session/session'
 import { ROLE_NAMES } from './roles'
 
 export function AccountPage() {
   const { user } = useSession()
+  useTitle('Akun · IVS Restoran dan Kafe')
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [repeat, setRepeat] = useState('')

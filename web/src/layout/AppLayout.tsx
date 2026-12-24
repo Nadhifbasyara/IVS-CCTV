@@ -1,5 +1,5 @@
 import { Cctv, CircleUserRound, LogOut, Menu as MenuIcon, MonitorPlay, Store, Users, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import type { Analytics, Role } from '../api/types'
@@ -38,6 +38,7 @@ function SignedIn() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const activeStores = stores.filter((item) => item.active)
   const analytics = status?.analytics ?? null
@@ -47,15 +48,29 @@ function SignedIn() {
     // Kamera yang sedang dibuka milik toko sebelumnya.
     if (pathname.startsWith('/live/')) navigate('/live')
   }
+  const closeOnEscape = ({ key }: KeyboardEvent) => {
+    if (key !== 'Escape' || !open) return
+    setOpen(false)
+    menuButton.current?.focus()
+  }
   const leave = () => {
     setLogoutError(null)
     logout().catch((error) => setLogoutError(`Belum keluar. ${errorMessage(error)}`))
   }
 
   return (
-    <div className="app" onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}>
+    <div className="app" onKeyDown={closeOnEscape}>
+      <a className="skip" href="#isi">
+        Langsung ke isi
+      </a>
       <header className="topbar">
-        <button className="menu-button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
+        <button
+          ref={menuButton}
+          className="menu-button"
+          aria-expanded={open}
+          aria-controls="menu"
+          onClick={() => setOpen(!open)}
+        >
           <MenuIcon size={18} aria-hidden /> Menu
         </button>
         {user.role === 'superadmin' && activeStores.length > 0 ? (
@@ -77,6 +92,7 @@ function SignedIn() {
         {analytics === 'sample' && <span className="badge badge-sample">Data contoh</span>}
         {analytics === 'stopped' && <span className="badge badge-stopped">Deteksi berhenti</span>}
       </header>
+      {open && <div className="menu-backdrop" onClick={() => setOpen(false)} />}
       <div id="menu" className={open ? 'sidebar open' : 'sidebar'}>
         <p className="brand">
           <img src="/favicon.svg" alt="" width={32} height={32} />
@@ -96,7 +112,7 @@ function SignedIn() {
           </button>
         </div>
       </div>
-      <main className="page">
+      <main id="isi" className="page" tabIndex={-1}>
         {logoutError && (
           <p className="notice notice-error" role="alert">
             {logoutError}

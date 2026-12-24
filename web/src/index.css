@@ -24,6 +24,12 @@
   color: var(--text);
 }
 
+@media (max-width: 480px) {
+  :root {
+    --size-page: 1.375rem;
+  }
+}
+
 ::selection {
   background: var(--text);
   color: var(--bg);
@@ -105,6 +111,29 @@ button.danger {
   color: var(--danger);
 }
 
+.skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
+
+main:focus {
+  outline: none;
+}
+
+small {
+  font-size: var(--size-small);
+}
+
 .muted {
   color: var(--muted);
 }
@@ -171,6 +200,9 @@ button.danger {
 }
 
 .login h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
 }
 
@@ -286,7 +318,8 @@ button:has(> svg) {
   gap: 8px;
 }
 
-button.menu-button {
+button.menu-button,
+.menu-backdrop {
   display: none;
 }
 
@@ -297,6 +330,14 @@ button.menu-button {
 
   button.menu-button {
     display: inline-flex;
+  }
+
+  .menu-backdrop {
+    position: fixed;
+    inset: 60px 0 0;
+    z-index: 1;
+    display: block;
+    background: rgb(0 0 0 / 0.6);
   }
 
   .sidebar {
@@ -675,7 +716,6 @@ button.menu-button {
 
 .page-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -683,7 +723,19 @@ button.menu-button {
 }
 
 .page-title h1 {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-title button {
+  flex: none;
+}
+
+@media (max-width: 480px) {
+  .rows .actions button {
+    padding-inline: 8px;
+  }
 }
 
 .empty {
