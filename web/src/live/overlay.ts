@@ -47,11 +47,13 @@ export function startOverlay(options: {
   canvas: HTMLCanvasElement
   buffer: BoxBuffer
   delayMs: () => number
+  /** Jika mati, orang tetap dihitung. */
+  showBoxes: () => boolean
   onFixedMode: () => void
   /** Dipanggil tiap detik. */
   onInfo: (info: VideoInfo) => void
 }): () => void {
-  const { video, canvas, buffer, delayMs, onFixedMode, onInfo } = options
+  const { video, canvas, buffer, delayMs, showBoxes, onFixedMode, onInfo } = options
   const perFrame: boolean = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
   let mode: SyncMode = 'exact'
   let firstFrameAt: number | null = null
@@ -90,7 +92,7 @@ export function startOverlay(options: {
     if (packet) sample = packet.source !== 'deepstream'
     people.add(now, packet && boxes.length)
     frames++
-    draw(canvas, video, boxes)
+    draw(canvas, video, showBoxes() ? boxes : [])
     if (import.meta.env.DEV) window.__ivsDebug = { mode, box: boxes[0] ?? null }
   }
 

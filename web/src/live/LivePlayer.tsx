@@ -2,8 +2,9 @@ import { Maximize2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import type { Camera } from '../api/types'
+import type { Camera, Zone } from '../api/types'
 import { PeopleCount } from '../components/PeopleCount'
+import { ZoneLayer } from '../zones/ZoneLayer'
 import { connectBoxes } from './boxes'
 import { cameraHealth, playerNotice, type PlayerStatus } from './health'
 import { startOverlay, type VideoInfo } from './overlay'
@@ -23,6 +24,9 @@ function savedDelay(cameraId: number): number {
 
 type Props = {
   camera: Camera
+  zones: Zone[]
+  showBoxes: boolean
+  showZones: boolean
   /** Fungsinya harus tetap sama di setiap render. */
   onStatus: (cameraId: number, status: PlayerStatus | undefined) => void
   /** Diisi di grid: seluruh video menjadi tautan untuk memperbesar. */
@@ -32,7 +36,7 @@ type Props = {
 }
 
 /** Pasang `key={camera.id}` supaya pengaturan kamera lain tidak terbawa. */
-export function LivePlayer({ camera, onStatus, enlargeTo, showSpecs }: Props) {
+export function LivePlayer({ camera, zones, showBoxes, showZones, onStatus, enlargeTo, showSpecs }: Props) {
   const cameraId = camera.id
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -41,7 +45,11 @@ export function LivePlayer({ camera, onStatus, enlargeTo, showSpecs }: Props) {
   const [approximate, setApproximate] = useState(false)
   const [delayMs, setDelayMs] = useState(() => savedDelay(cameraId))
   const delayRef = useRef(delayMs)
+  const showBoxesRef = useRef(showBoxes)
 
+  useEffect(() => {
+    showBoxesRef.current = showBoxes
+  }, [showBoxes])
   useEffect(() => onStatus(cameraId, status), [onStatus, cameraId, status])
   useEffect(() => () => onStatus(cameraId, undefined), [onStatus, cameraId])
 
@@ -109,6 +117,7 @@ export function LivePlayer({ camera, onStatus, enlargeTo, showSpecs }: Props) {
       canvas: canvasRef.current!,
       buffer,
       delayMs: () => delayRef.current,
+      showBoxes: () => showBoxesRef.current,
       onFixedMode: () => setApproximate(true),
       onInfo: setInfo,
     })
@@ -132,6 +141,9 @@ export function LivePlayer({ camera, onStatus, enlargeTo, showSpecs }: Props) {
       <div className={health.tone === 'offline' ? 'live-stage live-stage-offline' : 'live-stage'}>
         <video ref={videoRef} autoPlay muted playsInline />
         <canvas ref={canvasRef} />
+        {showZones && info && info.width > 0 && (
+          <ZoneLayer zones={zones} width={info.width} height={info.height} labels={!enlargeTo} />
+        )}
         {notice && (
           <p className="live-notice" role="status">
             {notice}

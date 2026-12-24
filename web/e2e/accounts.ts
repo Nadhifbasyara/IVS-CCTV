@@ -25,9 +25,12 @@ export async function createEmployee(page: Page, storeId: number, password = 'sa
   return { id: (await response.json()).id as number, username, password }
 }
 
-/** Masuk lalu membuka satu kamera lewat menu, seperti pengguna. */
-export async function openCamera(page: Page, name: string, username: Account = 'pegawai-a') {
-  await loginAs(page, username)
+/** Pegawai baru di Toko A membuka satu kamera lewat menu, seperti pengguna. */
+export async function openCamera(page: Page, name: string) {
+  await loginAs(page, 'super')
+  const stores: { id: number; name: string }[] = await (await page.request.get('/api/stores')).json()
+  const employee = await createEmployee(page, stores.find((store) => store.name === 'Toko A')!.id)
+  await loginAs(page, employee.username, employee.password)
   await page.goto('/live')
   await page.getByRole('link', { name: `Perbesar ${name}` }).click()
   await expect(page).toHaveURL(/\/live\/\d+$/)

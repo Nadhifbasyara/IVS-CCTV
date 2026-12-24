@@ -1,7 +1,7 @@
 import { ArrowLeft, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useOutletContext, useParams } from 'react-router'
-import type { Camera, StoreInfo } from '../api/types'
+import type { Camera, StoreInfo, Zone } from '../api/types'
 import { useApi } from '../api/useApi'
 import { CameraStatus } from '../components/CameraStatus'
 import { PeopleCount } from '../components/PeopleCount'
@@ -13,9 +13,11 @@ import { GRID_SIZES, gridPage, type GridSize } from '../live/layout'
 import { LivePlayer } from '../live/LivePlayer'
 import { storeClock, summarize, type Players, type Summary } from '../live/summary'
 import { useCameraCount } from '../live/useCameraCount'
+import { useSavedFlag } from '../live/useSavedFlag'
 import { useSession } from '../session/session'
 
 const REFRESH_MS = 10_000
+const ZONES_REFRESH_MS = 30_000
 const GRID_KEY = 'ivs.grid'
 
 type OnStatus = (id: number, status: PlayerStatus | undefined) => void
@@ -25,6 +27,10 @@ export function LivePage() {
   const { analytics } = useOutletContext<LayoutContext>()
   const { cameraId } = useParams()
   const { data, updatedAt, error, reload } = useApi<Camera[]>(store && `/stores/${store.id}/cameras`, REFRESH_MS)
+  // Jika gagal diambil, video tetap berjalan tanpa zona.
+  const { data: zones } = useApi<Zone[]>(store && `/stores/${store.id}/zones`, ZONES_REFRESH_MS)
+  const [showBoxes, setShowBoxes] = useSavedFlag('ivs.showBoxes')
+  const [showZones, setShowZones] = useSavedFlag('ivs.showZones')
   const [players, setPlayers] = useState<Players>({})
 
   const onStatus = useCallback<OnStatus>(
@@ -59,6 +65,26 @@ export function LivePage() {
     )
   }
 
+  const toggles = (
+    <div className="view-toggles">
+      <label className="check">
+        <input type="checkbox" checked={showBoxes} onChange={(event) => setShowBoxes(event.target.checked)} />
+        Kotak
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={showZones} onChange={(event) => setShowZones(event.target.checked)} />
+        Zona
+      </label>
+    </div>
+  )
+  const view = (camera: Camera) => ({
+    camera,
+    zones: (zones ?? []).filter((zone) => zone.camera_id === camera.id),
+    showBoxes,
+    showZones,
+    onStatus,
+  })
+
   return (
     <div className="live">
       {error && updatedAt && <StaleNotice since={updatedAt} />}
@@ -67,7 +93,9 @@ export function LivePage() {
           Deteksi orang berhenti. Video tetap berjalan, tetapi orang tidak dihitung.
         </p>
       )}
-      {!cameraId && <CameraGrid key={store.id} store={store} cameras={cameras} summary={summary} onStatus={onStatus} />}
+      {!cameraId && (
+        <CameraGrid key={store.id} store={store} cameras={cameras} summary={summary} toggles={toggles} view={view} />
+      )}
       {cameraId && !selected && (
         <p>
           Kamera ini tidak ada di {store.name}. <Link to={`/live/${cameras[0].id}`}>Buka {cameras[0].name}</Link>
@@ -75,17 +103,15 @@ export function LivePage() {
       )}
       {selected && (
         <>
-          <Link className="back" to="/live">
-            <ArrowLeft size={18} aria-hidden /> Semua kamera
-          </Link>
+          <div className="live-bar">
+            <Link className="back" to="/live">
+              <ArrowLeft size={18} aria-hidden /> Semua kamera
+            </Link>
+            {toggles}
+          </div>
           <h1 className="visually-hidden">{selected.name}</h1>
           <div className="live-single">
-            <LivePlayer
-              key={selected.id}
-              camera={selected}
-              onStatus={onStatus}
-              showSpecs={user.role !== 'employee'}
-            />
+            <LivePlayer key={selected.id} {...view(selected)} showSpecs={user.role !== 'employee'} />
             <nav className="camera-list" aria-label="Kamera">
               {cameras.map((camera) => (
                 <NavLink key={camera.id} to={`/live/${camera.id}`}>
@@ -117,9 +143,15 @@ function StoreClock({ store }: { store: StoreInfo }) {
   return <p className="muted">{storeClock(now, store)}</p>
 }
 
-type GridProps = { store: StoreInfo; cameras: Camera[]; summary: Summary; onStatus: OnStatus }
+type GridProps = {
+  store: StoreInfo
+  cameras: Camera[]
+  summary: Summary
+  toggles: ReactNode
+  view: (camera: Camera) => ComponentProps<typeof LivePlayer>
+}
 
-function CameraGrid({ store, cameras, summary, onStatus }: GridProps) {
+function CameraGrid({ store, cameras, summary, toggles, view }: GridProps) {
   const [size, setSize] = useState(() => Number(localStorage.getItem(GRID_KEY)) as GridSize)
   const [wantedPage, setPage] = useState(0)
   const { columns, rows, pages, page, first, shown, featured } = gridPage(cameras, size, wantedPage)
@@ -140,6 +172,7 @@ function CameraGrid({ store, cameras, summary, onStatus }: GridProps) {
           </h1>
           <StoreClock store={store} />
         </div>
+        {toggles}
         {pages > 1 && (
           <div className="pager">
             <button disabled={page === 0} onClick={() => setPage(page - 1)}>
@@ -182,7 +215,7 @@ function CameraGrid({ store, cameras, summary, onStatus }: GridProps) {
         style={{ '--columns': columns, '--rows': rows } as CSSProperties}
       >
         {shown.map((camera) => (
-          <LivePlayer key={camera.id} camera={camera} onStatus={onStatus} enlargeTo={`/live/${camera.id}`} />
+          <LivePlayer key={camera.id} {...view(camera)} enlargeTo={`/live/${camera.id}`} />
         ))}
       </div>
     </>

@@ -29,3 +29,10 @@ export type Camera = {
 }
 
 export type Analytics = 'live' | 'sample' | 'stopped'
+
+/** Titik [x, y] bernilai 0-1 terhadap gambar video. */
+export type Point = [number, number]
+
+export type ZoneKind = 'door' | 'table' | 'queue' | 'work_area'
+
+export type Zone = { id: number; camera_id: number; name: string; kind: ZoneKind; points: Point[] }

@@ -14,6 +14,8 @@
   --healthy: oklch(0.8 0.14 155);
   --detected: oklch(0.85 0.13 80);
   --danger: oklch(0.77 0.12 25);
+  /* Zona. Tidak berarti baik atau buruk. */
+  --zone: oklch(0.84 0.08 235);
   --size-small: 0.875rem;
   --size-title: 1.25rem;
   --size-page: 1.5rem;
@@ -441,6 +443,23 @@ button.menu-button,
   min-height: 44px;
 }
 
+.live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+.view-toggles {
+  display: flex;
+  gap: 16px;
+}
+
+.view-toggles .check {
+  min-height: 44px;
+}
+
 .grid-size {
   display: flex;
   align-items: center;
@@ -565,6 +584,39 @@ button.menu-button,
   inset: 0;
   width: 100%;
   height: 100%;
+  /* Sama untuk keduanya, supaya kotak tetap pas di kamera yang bukan 16:9. */
+  object-fit: contain;
+}
+
+.zones {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.zone-edge,
+.zone-line {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.zone-edge {
+  stroke: rgb(0 0 0 / 0.65);
+  stroke-width: 4px;
+}
+
+.zone-line {
+  stroke: var(--zone);
+  stroke-width: 2px;
+}
+
+.zone-name {
+  fill: var(--zone);
+  stroke: rgb(0 0 0 / 0.75);
+  font-weight: 600;
+  paint-order: stroke;
 }
 
 /* Warna kotak orang. Dibaca overlay.ts. */
