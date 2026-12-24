@@ -1,17 +1,30 @@
 :root {
   color-scheme: dark;
-  --bg: #14171a;
-  --panel: #1e2327;
-  --line: #333a40;
-  --text: #e8eaed;
-  --muted: #a3abb3;
-  --accent: #3ddc84;
-  --warn: #f5b942;
-  --danger: #ff8a80;
+  /* Abu-abu hangat, supaya bingkainya menyatu dengan ruangan di video. */
+  --bg: oklch(0.2 0.006 50);
+  --panel: oklch(0.255 0.007 70);
+  --raised: oklch(0.34 0.01 70);
+  --line: oklch(0.36 0.008 70);
+  --control-line: oklch(0.61 0.012 75);
+  --text: oklch(0.94 0.008 85);
+  --muted: oklch(0.76 0.012 80);
+  /* Satu warna satu arti. Pilihan, fokus, dan tombol utama memakai --text. */
+  --healthy: oklch(0.8 0.14 155);
+  --detected: oklch(0.85 0.13 80);
+  --danger: oklch(0.77 0.12 25);
+  --size-small: 0.875rem;
+  --size-title: 1.25rem;
+  --size-page: 1.5rem;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  accent-color: var(--text);
   background: var(--bg);
   color: var(--text);
+}
+
+::selection {
+  background: var(--text);
+  color: var(--bg);
 }
 
 * {
@@ -22,14 +35,20 @@ body {
   margin: 0;
 }
 
+h1,
+h2 {
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
 h1 {
   margin: 0 0 16px;
-  font-size: 1.4rem;
+  font-size: var(--size-page);
 }
 
 h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--size-title);
 }
 
 a {
@@ -37,7 +56,7 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -46,7 +65,7 @@ input,
 select {
   min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 6px;
   background: var(--bg);
   color: inherit;
@@ -59,7 +78,7 @@ button {
 }
 
 button:hover:not(:disabled) {
-  border-color: var(--muted);
+  background: var(--raised);
 }
 
 button:disabled {
@@ -68,10 +87,15 @@ button:disabled {
 }
 
 button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #0b1a11;
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
   font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  border-color: var(--muted);
+  background: var(--muted);
 }
 
 button.danger {
@@ -124,7 +148,8 @@ button.danger {
 .notice {
   margin: 0;
   padding: 8px 12px;
-  border-left: 3px solid var(--accent);
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
   background: var(--bg);
 }
 
@@ -161,6 +186,7 @@ button.danger {
 
 .store-picker,
 .store-name {
+  font-weight: 600;
   max-width: 45vw;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -171,12 +197,12 @@ button.danger {
   padding: 2px 8px;
   border: 1px solid currentcolor;
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: var(--size-small);
   white-space: nowrap;
 }
 
 .badge-sample {
-  color: var(--warn);
+  color: var(--detected);
 }
 
 .badge-stopped {
@@ -193,12 +219,17 @@ button.danger {
 .menu a {
   padding: 8px 12px;
   border-radius: 6px;
+  color: var(--muted);
   text-decoration: none;
 }
 
 .menu a:hover,
 .menu a.active {
-  background: var(--bg);
+  color: var(--text);
+}
+
+.menu a.active {
+  background: var(--raised);
 }
 
 .menu-user {
@@ -231,22 +262,45 @@ button.danger {
   }
 
   .menu-user {
-    margin: 8px 12px 0;
+    margin: 12px 12px 8px;
+  }
+
+  button,
+  input,
+  select {
+    min-height: 44px;
   }
 }
 
 /* Live */
 
+/* Halaman ini dipakai untuk melihat, jadi ruang kosong diberikan ke video. */
+.page:has(> .live) {
+  max-width: none;
+}
+
 .live {
+  --rail: 280px;
+  /* Setinggi layar dikurangi bar atas, jarak, dan nama kamera. */
+  --stage: max(640px, calc((100dvh - 140px) * 16 / 9));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, var(--stage)) var(--rail);
   align-items: start;
   gap: 16px;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 820px), (orientation: portrait) {
   .live {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* HP yang dimiringkan */
+@media (min-width: 640px) and (max-height: 500px) {
+  .live {
+    --rail: 168px;
+    --stage: calc((100dvh - 84px) * 16 / 9);
+    grid-template-columns: minmax(0, var(--stage)) minmax(var(--rail), 1fr);
   }
 }
 
@@ -257,31 +311,36 @@ button.danger {
 
 .camera-list a {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0 8px;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--panel);
   text-decoration: none;
 }
 
-.camera-list a:hover {
-  border-color: var(--muted);
+.camera-list a:hover,
+.camera-list a.active {
+  background: var(--raised);
 }
 
 .camera-list a.active {
-  border-color: var(--accent);
+  border-color: var(--text);
+  font-weight: 600;
 }
 
 .status {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--size-small);
+  font-weight: 400;
   white-space: nowrap;
 }
 
 .status-online {
-  color: var(--accent);
+  color: var(--healthy);
 }
 
 .status-offline {
@@ -306,6 +365,11 @@ button.danger {
   height: 100%;
 }
 
+/* Warna kotak orang. Dibaca overlay.ts. */
+.live-stage canvas {
+  color: var(--detected);
+}
+
 .live-notice {
   position: absolute;
   inset: auto 0 0;
@@ -315,7 +379,10 @@ button.danger {
 }
 
 .live-player figcaption {
-  padding: 8px 0;
+  padding: 12px 0;
+  font-size: var(--size-title);
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .live-delay {

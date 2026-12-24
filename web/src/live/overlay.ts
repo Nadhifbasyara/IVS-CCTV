@@ -17,10 +17,18 @@ function draw(canvas: HTMLCanvasElement, video: HTMLVideoElement, boxes: Box[]) 
   }
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.strokeStyle = '#3ddc84'
-  ctx.lineWidth = Math.max(2, canvas.width / 400)
-  for (const { x, y, w, h } of boxes) {
-    ctx.strokeRect(x * canvas.width, y * canvas.height, w * canvas.width, h * canvas.height)
+  // Tebalnya 2 piksel di layar, berapa pun video diperkecil. Tepi gelap supaya terlihat di latar terang.
+  const pixel = canvas.width / (canvas.clientWidth || canvas.width)
+  const strokes = [
+    { color: 'rgb(0 0 0 / 0.65)', width: 4 * pixel },
+    { color: getComputedStyle(canvas).color, width: 2 * pixel },
+  ]
+  for (const { color, width } of strokes) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    for (const { x, y, w, h } of boxes) {
+      ctx.strokeRect(x * canvas.width, y * canvas.height, w * canvas.width, h * canvas.height)
+    }
   }
 }
 
