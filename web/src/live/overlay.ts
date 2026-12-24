@@ -1,8 +1,14 @@
-import { BoxBuffer, type Box } from './sync'
+import { PeopleCounter, type Count } from './count'
+import type { Box, BoxBuffer, BoxPacket } from './sync'
 
 export type SyncMode = 'exact' | 'fixed'
 
+/** `count` null berarti orang sedang tidak terhitung, `fps` null berarti browser tidak memberitahunya. */
+export type VideoInfo = { count: Count | null; width: number; height: number; fps: number | null }
+
 const EXACT_WAIT_MS = 5000
+const INFO_MS = 1000
+const SILENT_MS = 2000
 
 declare global {
   interface Window {
@@ -42,12 +48,30 @@ export function startOverlay(options: {
   buffer: BoxBuffer
   delayMs: () => number
   onFixedMode: () => void
+  /** Dipanggil tiap detik. */
+  onInfo: (info: VideoInfo) => void
 }): () => void {
-  const { video, canvas, buffer, delayMs, onFixedMode } = options
+  const { video, canvas, buffer, delayMs, onFixedMode, onInfo } = options
   const perFrame: boolean = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
   let mode: SyncMode = 'exact'
   let firstFrameAt: number | null = null
   let handle = 0
+  const people = new PeopleCounter()
+  let sample = false
+  let newest: BoxPacket | null = null
+  let newestAt = 0
+  let frames = 0
+  let countedFrom = performance.now()
+
+  /** Paket untuk mode `fixed`. Setelah aliran kotak diam, paket terakhir tidak dipakai terus. */
+  const delayedPacket = (now: number) => {
+    if (buffer.newest() !== newest) {
+      newest = buffer.newest()
+      newestAt = now
+    }
+    if (newest === null || now - newestAt > SILENT_MS) return null
+    return buffer.atTime(newest.t_ms - delayMs())
+  }
 
   const show = (rtp: number | undefined) => {
     const now = performance.now()
@@ -59,10 +83,13 @@ export function startOverlay(options: {
       onFixedMode()
     }
 
-    let packet = null
+    let packet: BoxPacket | null = null
     if (rtp !== undefined) packet = buffer.atRtp(rtp)
-    else if (mode === 'fixed') packet = buffer.atTime((buffer.newest()?.t_ms ?? 0) - delayMs())
+    else if (mode === 'fixed') packet = delayedPacket(now)
     const boxes = packet?.boxes ?? []
+    if (packet) sample = packet.source !== 'deepstream'
+    people.add(now, packet && boxes.length)
+    frames++
     draw(canvas, video, boxes)
     if (import.meta.env.DEV) window.__ivsDebug = { mode, box: boxes[0] ?? null }
   }
@@ -80,9 +107,24 @@ export function startOverlay(options: {
   }
   schedule()
 
+  const infoTimer = setInterval(() => {
+    const now = performance.now()
+    const count = people.value(now)
+    onInfo({
+      count: count === null ? null : { people: count, sample },
+      width: video.videoWidth,
+      height: video.videoHeight,
+      fps: perFrame ? Math.round((frames * 1000) / (now - countedFrom)) : null,
+    })
+    frames = 0
+    countedFrom = now
+  }, INFO_MS)
+
   return () => {
+    clearInterval(infoTimer)
     if (perFrame) video.cancelVideoFrameCallback(handle)
     else cancelAnimationFrame(handle)
     canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height)
+    if (import.meta.env.DEV) window.__ivsDebug = undefined
   }
 }

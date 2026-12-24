@@ -3,7 +3,7 @@ import { BoxBuffer, rtpDeltaMs, type Box } from './sync'
 
 const box: Box = { x: 0, y: 0, w: 0.1, h: 0.1, conf: 1, track_id: null, zone: null }
 // Waktu dan nomor RTP berjalan bersama: 90 hitungan RTP per milidetik.
-const pkt = (tMs: number, boxes: Box[] = [box], rtp = (tMs * 90) >>> 0) => ({ camera: 'a', t_ms: tMs, rtp, boxes })
+const pkt = (tMs: number, boxes: Box[] = [box], rtp = (tMs * 90) >>> 0) => ({ camera: 'a', t_ms: tMs, rtp, boxes, source: 'marker' as const })
 
 function buffer(...packets: ReturnType<typeof pkt>[]) {
   const b = new BoxBuffer()

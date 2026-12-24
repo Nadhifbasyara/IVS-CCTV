@@ -30,4 +30,5 @@ export async function openCamera(page: Page, name: string, username: Account = '
   await loginAs(page, username)
   await page.goto('/live')
   await page.getByRole('link', { name }).click()
+  await expect(page).toHaveURL(/\/live\/\d+$/)
 }

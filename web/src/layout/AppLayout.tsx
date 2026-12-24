@@ -1,21 +1,25 @@
+import { Cctv, CircleUserRound, LogOut, Menu as MenuIcon, MonitorPlay, Store, Users, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useApi } from '../api/useApi'
 import type { Analytics, Role } from '../api/types'
+import { useApi } from '../api/useApi'
 import { useSession, useSessionState } from '../session/session'
 
 const STATUS_REFRESH_MS = 10_000
 
-type Item = { to: string; label: string; roles: Role[] }
+/** Null jika status analitik belum atau tidak bisa diketahui. */
+export type LayoutContext = { analytics: Analytics | null }
+
+type Item = { to: string; label: string; icon: LucideIcon; roles: Role[] }
 
 const ALL: Role[] = ['superadmin', 'admin', 'employee']
 const MENU: Item[] = [
-  { to: '/live', label: 'Live', roles: ALL },
-  { to: '/pengaturan/kamera', label: 'Kamera', roles: ['superadmin', 'admin'] },
-  { to: '/pengaturan/pengguna', label: 'Pengguna', roles: ['superadmin', 'admin'] },
-  { to: '/toko', label: 'Semua toko', roles: ['superadmin'] },
-  { to: '/akun', label: 'Akun', roles: ALL },
+  { to: '/live', label: 'Live', icon: MonitorPlay, roles: ALL },
+  { to: '/pengaturan/kamera', label: 'Kamera', icon: Cctv, roles: ['superadmin', 'admin'] },
+  { to: '/pengaturan/pengguna', label: 'Pengguna', icon: Users, roles: ['superadmin', 'admin'] },
+  { to: '/toko', label: 'Semua toko', icon: Store, roles: ['superadmin'] },
+  { to: '/akun', label: 'Akun', icon: CircleUserRound, roles: ALL },
 ]
 
 export function AppLayout() {
@@ -31,27 +35,35 @@ export function AppLayout() {
 function SignedIn() {
   const { user, store, stores, setStoreId, logout } = useSession()
   const { data: status } = useApi<{ analytics: Analytics }>('/status', STATUS_REFRESH_MS)
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
+  const activeStores = stores.filter((item) => item.active)
+  const analytics = status?.analytics ?? null
 
+  const changeStore = (id: number) => {
+    setStoreId(id)
+    // Kamera yang sedang dibuka milik toko sebelumnya.
+    if (pathname.startsWith('/live/')) navigate('/live')
+  }
   const leave = () => {
     setLogoutError(null)
     logout().catch((error) => setLogoutError(`Belum keluar. ${errorMessage(error)}`))
   }
-  const activeStores = stores.filter((item) => item.active)
 
   return (
-    <>
+    <div className="app" onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}>
       <header className="topbar">
-        <button className="menu-button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Menu
+        <button className="menu-button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
+          <MenuIcon size={18} aria-hidden /> Menu
         </button>
         {user.role === 'superadmin' && activeStores.length > 0 ? (
           <select
             className="store-picker"
             aria-label="Toko"
             value={store?.id}
-            onChange={(event) => setStoreId(Number(event.target.value))}
+            onChange={(event) => changeStore(Number(event.target.value))}
           >
             {activeStores.map(({ id, name }) => (
               <option key={id} value={id}>
@@ -62,26 +74,33 @@ function SignedIn() {
         ) : (
           <strong className="store-name">{store?.name}</strong>
         )}
-        {status?.analytics === 'sample' && <span className="badge badge-sample">Data contoh</span>}
-        {status?.analytics === 'stopped' && <span className="badge badge-stopped">Analitik berhenti</span>}
-        <nav className={open ? 'menu open' : 'menu'} aria-label="Menu utama">
-          {MENU.filter((item) => item.roles.includes(user.role)).map(({ to, label }) => (
+        {analytics === 'sample' && <span className="badge badge-sample">Data contoh</span>}
+        {analytics === 'stopped' && <span className="badge badge-stopped">Analitik berhenti</span>}
+      </header>
+      <div id="menu" className={open ? 'sidebar open' : 'sidebar'}>
+        <p className="brand">IVS Restoran dan Kafe</p>
+        <nav aria-label="Menu utama">
+          {MENU.filter((item) => item.roles.includes(user.role)).map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} onClick={() => setOpen(false)}>
-              {label}
+              <Icon size={18} aria-hidden /> {label}
             </NavLink>
           ))}
-          <span className="menu-user muted">{user.name}</span>
-          <button onClick={leave}>Keluar</button>
         </nav>
-      </header>
+        <div className="sidebar-user">
+          <span className="muted">{user.name}</span>
+          <button onClick={leave}>
+            <LogOut size={18} aria-hidden /> Keluar
+          </button>
+        </div>
+      </div>
       <main className="page">
         {logoutError && (
           <p className="notice notice-error" role="alert">
             {logoutError}
           </p>
         )}
-        <Outlet />
+        <Outlet context={{ analytics } satisfies LayoutContext} />
       </main>
-    </>
+    </div>
   )
 }

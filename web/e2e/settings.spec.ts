@@ -34,6 +34,7 @@ test('admin menambah, mengubah, menonton, dan menghapus kamera', async ({ page }
 
   await page.getByRole('link', { name: 'Live', exact: true }).click()
   await page.getByRole('link', { name: renamed }).click()
+  await expect(page.locator('video')).toHaveCount(1)
   await expect
     .poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 })
     .toBe(1280)

@@ -8,7 +8,13 @@ export type Box = {
   zone: string | null
 }
 
-export type BoxPacket = { camera: string; t_ms: number; rtp: number; boxes: Box[] }
+export type BoxPacket = {
+  camera: string
+  t_ms: number
+  rtp: number
+  boxes: Box[]
+  source: 'deepstream' | 'sample' | 'marker'
+}
 
 const RTP_TICKS_PER_MS = 90
 const KEEP_MS = 10_000

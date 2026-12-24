@@ -1,8 +1,8 @@
 import type { Camera } from '../api/types'
+import { cameraHealth, type PlayerStatus } from '../live/health'
 
-const TEXT = { online: 'Tersambung', offline: 'Terputus', unknown: 'Belum diketahui' }
-
-export function CameraStatus({ camera }: { camera: Camera }) {
+export function CameraStatus({ camera, player }: { camera: Camera; player?: PlayerStatus }) {
   if (!camera.enabled) return <span className="status">Nonaktif</span>
-  return <span className={`status status-${camera.status}`}>{TEXT[camera.status]}</span>
+  const { tone, text } = cameraHealth(camera, player)
+  return <span className={`status status-${tone}`}>{text}</span>
 }

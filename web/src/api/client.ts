@@ -7,6 +7,8 @@ export class ApiError extends Error {
   }
 }
 
+const READ_TIMEOUT_MS = 8000
+
 let sessionExpired: (() => void) | null = null
 
 /** Dipanggil setiap kali server menjawab 401. */
@@ -16,16 +18,19 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response
+  let text: string
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      // Hanya membaca yang dibatasi. Perubahan yang dibatalkan bisa saja sudah tersimpan.
+      signal: method === 'GET' ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined,
     })
+    text = await response.text()
   } catch {
     throw new ApiError(0, 'Tidak bisa terhubung ke server')
   }
-  const text = await response.text()
   if (!response.ok) {
     if (response.status === 401) sessionExpired?.()
     throw new ApiError(response.status, errorDetail(text))

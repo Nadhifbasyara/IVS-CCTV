@@ -1,14 +1,17 @@
+import { Maximize2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api/client'
+import type { Camera } from '../api/types'
 import { connectBoxes } from './boxes'
-import { startOverlay } from './overlay'
+import { describeCount } from './count'
+import { cameraHealth, playerNotice, type PlayerStatus } from './health'
+import { startOverlay, type VideoInfo } from './overlay'
 import { BoxBuffer } from './sync'
 import { connectWhep, type LiveTicket } from './whep'
 
 const RECONNECT_MS = 3000
 const DEFAULT_DELAY_MS = 400
-
-type Status = 'connecting' | 'live' | 'offline'
 
 const delayKey = (cameraId: number) => `ivs.delayMs.${cameraId}`
 
@@ -17,14 +20,26 @@ function savedDelay(cameraId: number): number {
   return saved === null ? DEFAULT_DELAY_MS : Number(saved)
 }
 
-/** Pasang `key={cameraId}` supaya pengaturan kamera lain tidak terbawa. */
-export function LivePlayer({ cameraId, name }: { cameraId: number; name: string }) {
+type Props = {
+  camera: Camera
+  /** Fungsinya harus tetap sama di setiap render. */
+  onStatus: (cameraId: number, status: PlayerStatus) => void
+  /** Diisi di grid: seluruh video menjadi tautan untuk memperbesar. */
+  enlargeTo?: string
+}
+
+/** Pasang `key={camera.id}` supaya pengaturan kamera lain tidak terbawa. */
+export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
+  const cameraId = camera.id
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [status, setStatus] = useState<Status>('connecting')
+  const [status, setStatus] = useState<PlayerStatus>('connecting')
+  const [info, setInfo] = useState<VideoInfo | null>(null)
   const [approximate, setApproximate] = useState(false)
   const [delayMs, setDelayMs] = useState(() => savedDelay(cameraId))
   const delayRef = useRef(delayMs)
+
+  useEffect(() => onStatus(cameraId, status), [onStatus, cameraId, status])
 
   useEffect(() => {
     const video = videoRef.current!
@@ -78,10 +93,12 @@ export function LivePlayer({ cameraId, name }: { cameraId: number; name: string 
       buffer,
       delayMs: () => delayRef.current,
       onFixedMode: () => setApproximate(true),
+      onInfo: setInfo,
     })
     return () => {
       disconnect()
       stopOverlay()
+      setInfo(null)
     }
   }, [cameraId, status])
 
@@ -91,19 +108,36 @@ export function LivePlayer({ cameraId, name }: { cameraId: number; name: string 
     localStorage.setItem(delayKey(cameraId), String(value))
   }
 
+  const health = cameraHealth(camera, status)
+  const notice = playerNotice(camera, status)
   return (
-    <figure className="live-player">
+    <figure className="live-player" aria-label={camera.name}>
       <div className="live-stage">
         <video ref={videoRef} autoPlay muted playsInline />
         <canvas ref={canvasRef} />
-        {status !== 'live' && (
+        {notice && (
           <p className="live-notice" role="status">
-            {status === 'connecting' ? 'Menghubungkan ke kamera…' : 'Video tidak bisa dibuka. Mencoba lagi…'}
+            {notice}
           </p>
         )}
+        <div className="live-name">
+          <span className={`dot dot-${health.tone}`} />
+          <strong>{camera.name}</strong>
+          <span className={health.tone === 'online' ? 'visually-hidden' : undefined}>{health.text}</span>
+        </div>
+        {info && (
+          <p className={info.count ? 'live-count' : 'live-count live-count-unknown'}>{describeCount(info.count)}</p>
+        )}
+        {enlargeTo && <Link className="live-enlarge" to={enlargeTo} aria-label={`Perbesar ${camera.name}`} />}
       </div>
-      <figcaption>{name}</figcaption>
-      {approximate && (
+      <figcaption>
+        <span>
+          {info && `${info.width}×${info.height}`}
+          {info?.fps != null && ` · ${info.fps} FPS`}
+        </span>
+        {enlargeTo && <Maximize2 size={16} aria-hidden />}
+      </figcaption>
+      {approximate && !enlargeTo && (
         <label className="live-delay">
           Sinkronisasi perkiraan: atur jeda jika kotak tidak pas
           <input
