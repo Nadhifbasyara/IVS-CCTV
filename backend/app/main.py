@@ -10,13 +10,14 @@ from fastapi.exceptions import RequestValidationError
 from app.analytics_status import AnalyticsStatus
 from app.db import make_engine, open_session
 from app.fields import validation_error
-from app.media import MediaMtx, MediaServer, MediaServerError, reconcile
+from app.media import MediaMtx, MediaServer, reconcile
 from app.relay import Relay
 from app.routes import auth, cameras, internal, live, stores, users
 from app.settings import Settings, load_settings
 from app.viewers import Viewers
 
 RECONCILE_SECONDS = 10
+KICK_RETRY_SECONDS = 1
 
 log = logging.getLogger("uvicorn.error")
 
@@ -28,12 +29,7 @@ def create_app(
     engine = make_engine(settings.database_url)
     media = media or MediaMtx(settings.media_api_url, settings.media_token)
 
-    def kick(media_id: str) -> None:
-        try:
-            media.kick(media_id)
-        except MediaServerError as error:
-            # Wajar jika penontonnya sudah menutup halaman lebih dulu.
-            log.warning("penonton tidak bisa diputus: %s", error)
+    viewers = Viewers(media.kick)
 
     def reconcile_once() -> None:
         with open_session(engine) as db:
@@ -48,11 +44,16 @@ def create_app(
                 log.error("daftar kamera gagal diselaraskan: %s", type(error).__name__)
             await asyncio.sleep(RECONCILE_SECONDS)
 
+    async def keep_kicking() -> None:
+        while True:
+            await asyncio.sleep(KICK_RETRY_SECONDS)
+            await run_in_threadpool(viewers.kick_pending)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        task = asyncio.create_task(keep_reconciled()) if background else None
+        tasks = [asyncio.create_task(job()) for job in (keep_reconciled, keep_kicking)] if background else []
         yield
-        if task:
+        for task in tasks:
             task.cancel()
         engine.dispose()
 
@@ -61,7 +62,7 @@ def create_app(
     app.state.engine = engine
     app.state.media = media
     app.state.relay = Relay()
-    app.state.viewers = Viewers(kick)
+    app.state.viewers = viewers
     app.state.analytics = AnalyticsStatus()
     app.add_exception_handler(RequestValidationError, validation_error)
     for module in (auth, stores, users, cameras, live, internal):

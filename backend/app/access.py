@@ -28,9 +28,11 @@ def forbidden() -> HTTPException:
 
 
 def find_session(db: Session, token: str | None) -> LoginSession | None:
-    if not token:
-        return None
-    session = db.get(LoginSession, hash_token(token))
+    return find_session_by_hash(db, hash_token(token)) if token else None
+
+
+def find_session_by_hash(db: Session, token_hash: str) -> LoginSession | None:
+    session = db.get(LoginSession, token_hash)
     if session is None or session.expires_at <= datetime.now(UTC):
         return None
     user = session.user
@@ -85,6 +87,16 @@ def get_camera(db: Session, user: User, camera_id: int, *, manage: bool) -> Came
         raise not_found()
     check_store(user, camera.store_id, manage=manage)
     return camera
+
+
+def may_watch(db: Session, token_hash: str, camera_id: int) -> bool:
+    session = find_session_by_hash(db, token_hash)
+    if session is None:
+        return False
+    try:
+        return get_camera(db, session.user, camera_id, manage=False).enabled
+    except HTTPException:
+        return False
 
 
 def end_sessions(

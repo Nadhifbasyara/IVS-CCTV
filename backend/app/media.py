@@ -21,7 +21,11 @@ class MediaServerError(Exception):
 
 
 class MediaServer(Protocol):
-    def configured(self) -> dict[str, str]: ...
+    applied: dict[str, str]
+    """Alamat terakhir yang berhasil dipasang. MediaMTX menyamarkan sandi saat ditanya,
+    jadi alamat dari sana tidak bisa dibandingkan."""
+
+    def configured(self) -> set[str]: ...
     def put(self, path: str, source: str) -> None: ...
     def remove(self, path: str) -> None: ...
     def online(self) -> set[str]: ...
@@ -31,12 +35,15 @@ class MediaServer(Protocol):
 class MediaMtx:
     def __init__(self, url: str, token: str) -> None:
         self._http = httpx2.Client(base_url=url, auth=("backend", token), timeout=3)
+        self.applied: dict[str, str] = {}
 
-    def _call(self, method: str, url: str, **kwargs) -> dict:
+    def _call(self, method: str, url: str, *, missing_ok: bool = False, **kwargs) -> dict:
         try:
             response = self._http.request(method, url, **kwargs)
         except httpx2.HTTPError as error:
             raise MediaServerError(type(error).__name__) from None
+        if missing_ok and response.status_code == 404:
+            return {}
         if response.is_error:
             raise MediaServerError(f"status {response.status_code}")
         return response.json() if response.content else {}
@@ -50,8 +57,8 @@ class MediaMtx:
             page, pages = page + 1, data["pageCount"]
         return items
 
-    def configured(self) -> dict[str, str]:
-        return {item["name"]: item["source"] for item in self._items("/v3/config/paths/list")}
+    def configured(self) -> set[str]:
+        return {item["name"] for item in self._items("/v3/config/paths/list")}
 
     def put(self, path: str, source: str) -> None:
         # Selain ini mengikuti pathDefaults, termasuk useAbsoluteTimestamp: false.
@@ -65,13 +72,16 @@ class MediaMtx:
         return {item["name"] for item in self._items("/v3/paths/list") if item["ready"]}
 
     def kick(self, media_id: str) -> None:
-        self._call("POST", f"/v3/webrtc/sessions/kick/{quote(media_id)}")
+        # 404 berarti penontonnya sudah pergi.
+        self._call("POST", f"/v3/webrtc/sessions/kick/{quote(media_id)}", missing_ok=True)
 
 
-def plan_changes(wanted: dict[str, str], actual: dict[str, str]) -> tuple[dict[str, str], set[str]]:
+def plan_changes(
+    wanted: dict[str, str], applied: dict[str, str], present: set[str]
+) -> tuple[dict[str, str], set[str]]:
     """Path yang dipasang dan yang dihapus. Path selain kamera tidak disentuh."""
-    put = {path: source for path, source in wanted.items() if actual.get(path) != source}
-    remove = {path for path in actual if path.startswith(CAMERA_PREFIX) and path not in wanted}
+    put = {path: source for path, source in wanted.items() if path not in present or applied.get(path) != source}
+    remove = {path for path in present if path.startswith(CAMERA_PREFIX) and path not in wanted}
     return put, remove
 
 
@@ -89,17 +99,19 @@ def reconcile(db: Session, media: MediaServer) -> bool:
         wanted = {camera.path: camera.rtsp_url for camera in active_cameras(db)}
         db.rollback()  # koneksi database tidak ditahan selama menunggu MediaMTX
         try:
-            put, remove = plan_changes(wanted, media.configured())
+            put, remove = plan_changes(wanted, media.applied, media.configured())
         except MediaServerError as error:
             log.warning("MediaMTX tidak bisa dihubungi: %s", error)
             return False
         done = True
         for path in [*remove, *put]:
+            media.applied.pop(path, None)
             try:
                 if path in remove:
                     media.remove(path)
                 else:
                     media.put(path, put[path])
+                    media.applied[path] = put[path]
             except MediaServerError as error:
                 log.warning("kamera %s gagal didaftarkan: %s", path, error)
                 done = False

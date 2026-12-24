@@ -24,11 +24,14 @@ Diuji pada 24 Desember 2026 di laptop, dengan backend, database, MediaMTX, dan C
 | Pegawai mencoba 9 permintaan perubahan atau pengelolaan di tokonya | Ditolak (403) | Sesuai |
 | Mengambil video langsung dari MediaMTX tanpa tiket | Ditolak (401) | Sesuai |
 | Admin mendaftarkan kamera yang menunjuk ke aliran toko lain di MediaMTX | Tidak tersambung | Sesuai |
-| Pegawai dinonaktifkan saat sedang menonton | Video dan kotak berhenti dalam 5 detik | Sesuai, dua kali uji: 2,0 dan 0,1 detik |
+| Pegawai dinonaktifkan saat sedang menonton | Video dan kotak berhenti dalam 5 detik | Sesuai, tiga kali uji: 0,1 sampai 2,0 detik |
+| Toko dinonaktifkan saat pegawainya menonton | Video dan kotak diputus | Sesuai |
+| Pemutusan video gagal karena MediaMTX sedang tidak menjawab | Diulang tiap detik sampai berhasil | Sesuai |
+| MediaMTX dimulai ulang | Semua kamera tersambung lagi dalam 15 detik | Sesuai, 9,8 detik untuk 3 kamera |
 
 Data toko lain dijawab 404, bukan 403, supaya orang luar tidak tahu nomor kamera mana yang ada.
 
-Baris "menunjuk ke aliran toko lain" diperiksa dengan skrip terpisah, jadi tidak termasuk tes otomatis di browser. Baris lainnya ada di `backend/tests/test_routes_guarded.py` dan `web/e2e/access.spec.ts`.
+Baris "menunjuk ke aliran toko lain" dan "MediaMTX dimulai ulang" diperiksa dengan skrip terpisah, jadi tidak termasuk tes otomatis. Baris "toko dinonaktifkan" dan "pemutusan gagal" diuji di `backend/tests/test_live_access.py` dengan tiruan MediaMTX. Baris lainnya ada di `backend/tests/test_routes_guarded.py` dan `web/e2e/access.spec.ts`.
 
 ## Sinkronisasi setelah ada login
 

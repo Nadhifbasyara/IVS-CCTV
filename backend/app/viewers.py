@@ -4,6 +4,7 @@ Disimpan di memori, jadi backend harus berjalan sebagai satu proses.
 """
 
 import itertools
+import logging
 import secrets
 import threading
 import time
@@ -14,8 +15,12 @@ from typing import Annotated
 from fastapi import Depends
 from fastapi.requests import HTTPConnection
 
+from app.media import MediaServerError
+
 TICKET_SECONDS = 60
 MEDIA_SECONDS = 3600
+
+log = logging.getLogger("uvicorn.error")
 
 
 @dataclass(frozen=True)
@@ -46,6 +51,7 @@ class Viewers:
         self._ids = itertools.count()
         self._tickets: dict[str, _Ticket] = {}
         self._media: dict[str, _Media] = {}
+        self._to_kick: dict[str, float] = {}  # id video dan kapan izinnya habis sendiri
         self._sockets: dict[int, _Socket] = {}
 
     def issue_ticket(self, session_hash: str, path: str) -> str:
@@ -70,6 +76,10 @@ class Viewers:
             self._media = {key: media for key, media in self._media.items() if media.expires > now}
             self._media[media_id] = _Media(session_hash, now + MEDIA_SECONDS)
 
+    def remove_media(self, media_id: str) -> None:
+        with self._lock:
+            self._media.pop(media_id, None)
+
     def add_socket(self, session_hash: str, path: str, close: Callable[[], None]) -> int:
         with self._lock:
             socket_id = next(self._ids)
@@ -85,14 +95,27 @@ class Viewers:
         ended = set(session_hashes)
         with self._lock:
             self._tickets = {key: ticket for key, ticket in self._tickets.items() if ticket.session_hash not in ended}
-            media_ids = [key for key, media in self._media.items() if media.session_hash in ended]
-            for media_id in media_ids:
-                del self._media[media_id]
+            for media_id in [key for key, media in self._media.items() if media.session_hash in ended]:
+                self._to_kick[media_id] = self._media.pop(media_id).expires
             sockets = [socket for socket in self._sockets.values() if socket.session_hash in ended]
         for socket in sockets:
             socket.close()
-        for media_id in media_ids:
-            self._kick(media_id)
+        self.kick_pending()
+
+    def kick_pending(self) -> None:
+        """Memutus video yang masih menunggu. Yang gagal tetap menunggu untuk dicoba lagi."""
+        now = self._clock()
+        with self._lock:
+            self._to_kick = {key: expires for key, expires in self._to_kick.items() if expires > now}
+            waiting = list(self._to_kick)
+        for media_id in waiting:
+            try:
+                self._kick(media_id)
+            except MediaServerError as error:
+                log.warning("penonton belum bisa diputus: %s", error)
+                continue
+            with self._lock:
+                self._to_kick.pop(media_id, None)
 
     def disconnect_path(self, path: str) -> None:
         """Memutus kotak satu kamera. Videonya diputus MediaMTX saat path dihapus."""

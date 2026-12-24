@@ -1,5 +1,6 @@
 import itertools
 import os
+from concurrent.futures import CancelledError
 
 import psycopg
 import pytest
@@ -9,6 +10,7 @@ from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import make_url, text
 from sqlalchemy.orm import Session
+from starlette.testclient import WebSocketTestSession
 
 from app import security
 from app.db import make_engine
@@ -66,6 +68,8 @@ class FakeMedia:
 
     def __init__(self):
         self.paths: dict[str, str] = {}
+        self.applied: dict[str, str] = {}
+        self.puts: list[str] = []
         self.ready: set[str] = set()
         self.kicked: list[str] = []
         self.down = False
@@ -76,11 +80,12 @@ class FakeMedia:
 
     def configured(self):
         self._check()
-        return dict(self.paths)
+        return set(self.paths)
 
     def put(self, path, source):
         self._check()
         self.paths[path] = source
+        self.puts.append(path)
 
     def remove(self, path):
         self._check()
@@ -103,6 +108,21 @@ def media():
 @pytest.fixture
 def app(db, settings, media):
     return create_app(settings, media=media, background=False)
+
+
+@pytest.fixture(autouse=True)
+def websocket_exit(monkeypatch):
+    """Klien tes Starlette membatalkan endpoint setelah menutup soket. Jika endpoint sedang
+    membereskan task-nya, pembatalan itu bocor sebagai CancelledError. Server asli tidak begitu."""
+    original = WebSocketTestSession.__exit__
+
+    def leave(self, *args):
+        try:
+            return original(self, *args)
+        except CancelledError:
+            return False
+
+    monkeypatch.setattr(WebSocketTestSession, "__exit__", leave)
 
 
 @pytest.fixture

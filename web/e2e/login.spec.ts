@@ -37,6 +37,17 @@ test('sesi habis saat halaman terbuka', async ({ page, context }) => {
   await expect(page.getByText('Sesi habis, silakan masuk lagi')).toBeVisible()
 })
 
+test('gagal keluar diberitahukan, dan sesi habis tetap terdeteksi', async ({ page, context }) => {
+  await loginAs(page, 'pegawai-a')
+  await page.goto('/akun')
+  await page.route('**/api/logout', (route) => route.abort())
+  await page.getByRole('button', { name: 'Keluar' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Belum keluar. Tidak bisa terhubung ke server')
+  await context.clearCookies()
+  await page.getByRole('link', { name: 'Live' }).click()
+  await expect(page.getByText('Sesi habis, silakan masuk lagi')).toBeVisible()
+})
+
 test('superadmin memilih toko', async ({ page }) => {
   await loginAs(page, 'super')
   await page.goto('/live')

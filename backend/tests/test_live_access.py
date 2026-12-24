@@ -1,9 +1,12 @@
 import json
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from app.main import create_app
 from app.models import Role
 from app.viewers import TICKET_SECONDS, Viewers
 from tests.helpers import login_as
@@ -182,10 +185,47 @@ def test_camera_gone_closes_boxes(client, db, camera, make_user, change):
             viewer.receive_text()
 
 
-def test_kick_failure_does_not_break_request(client, media, camera, employee):
+def test_failed_kick_is_retried(db, settings, media, camera, make_user, store):
+    """Loop latar belakang yang asli: pemutusan yang gagal diulang dalam batas 5 detik."""
+    with TestClient(create_app(settings, media=media, background=True)) as client:
+        login_as(client, db, make_user(store=store))
+        watch(client, camera, "video-1")
+        media.down = True
+        assert client.post("/api/logout").status_code == 204
+        assert media.kicked == []
+        media.down = False
+        deadline = time.monotonic() + 4
+        while not media.kicked and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert media.kicked == ["video-1"]
+        time.sleep(1.5)
+        assert media.kicked == ["video-1"]
+
+
+def test_ticket_issued_during_revocation_is_refused(client, db, camera, employee):
+    """Tiket terbit tepat setelah pemutusan berjalan, jadi tidak ikut terhapus."""
+    token = ticket(client, camera)
+    employee.active = False
+    db.commit()
+    assert ask(client, path=camera.path, token=token).status_code == 401
+
+
+def test_ticket_refused_after_camera_disabled(client, db, camera, employee):
+    token = ticket(client, camera)
+    camera.enabled = False
+    db.commit()
+    assert ask(client, path=camera.path, token=token).status_code == 401
+
+
+def test_deactivated_store_is_disconnected(client, db, media, store, camera, employee, make_user):
     watch(client, camera, "video-1")
-    media.down = True
-    assert client.post("/api/logout").status_code == 204
+    with client.websocket_connect(f"/ws/boxes/{camera.id}") as viewer:
+        login_as(client, db, make_user(role=Role.superadmin))
+        client.patch(f"/api/stores/{store.id}", json={"active": False})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            viewer.receive_text()
+    assert closed.value.code == 1008
+    assert media.kicked == ["video-1"]
 
 
 def test_internal_endpoints_need_token(client, make_store, make_camera):

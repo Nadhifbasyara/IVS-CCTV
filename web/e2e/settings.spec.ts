@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { createEmployee, fromEnv, loginAs, unique } from './accounts'
+import { createEmployee, fromEnv, loginAs } from './accounts'
+import { unique } from './names'
 
 const MARKER_URL = `rtsp://publisher:${fromEnv('PUBLISH_PASSWORD')}@mediamtx:8554/test/marker`
 

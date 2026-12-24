@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, statu
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from app.access import SESSION_COOKIE, CurrentSession, current_user, find_session, get_camera
+from app.access import SESSION_COOKIE, CurrentSession, current_user, get_camera, may_watch
 from app.analytics_status import Status
 from app.db import Db, open_session
 from app.models import Camera
@@ -52,29 +52,21 @@ async def _send_queue(ws: WebSocket, queue: asyncio.Queue[str]) -> None:
 @router.websocket("/ws/boxes/{camera_id}")
 async def boxes(ws: WebSocket, camera_id: int) -> None:
     state = ws.app.state
-    token = ws.cookies.get(SESSION_COOKIE)
+    session_hash = hash_token(ws.cookies.get(SESSION_COOKIE, ""))
 
-    def may_watch() -> bool:
+    def allowed() -> bool:
         with open_session(state.engine) as db:
-            session = find_session(db, token)
-            if session is None:
-                return False
-            try:
-                return get_camera(db, session.user, camera_id, manage=False).enabled
-            except HTTPException:
-                return False
+            return may_watch(db, session_hash, camera_id)
 
     path = Camera(id=camera_id).path
     loop = asyncio.get_running_loop()
     revoked = asyncio.Event()
     # Didaftarkan sebelum haknya diperiksa, supaya pencabutan di antaranya tidak terlewat.
-    socket_id = state.viewers.add_socket(
-        hash_token(token or ""), path, lambda: loop.call_soon_threadsafe(revoked.set)
-    )
+    socket_id = state.viewers.add_socket(session_hash, path, lambda: loop.call_soon_threadsafe(revoked.set))
     queue = state.relay.subscribe(path)
     tasks: list[asyncio.Task] = []
     try:
-        if not await run_in_threadpool(may_watch):
+        if not await run_in_threadpool(allowed):
             await ws.close(status.WS_1008_POLICY_VIOLATION)
             return
         await ws.accept()

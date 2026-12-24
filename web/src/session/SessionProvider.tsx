@@ -54,7 +54,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         },
         reloadStores: async () => setStores(await api<Store[]>('GET', '/stores')),
         logout: async () => {
-          setSessionExpiredHandler(null)
           await api('POST', '/logout').catch((error) => {
             if (!(error instanceof ApiError && error.status === 401)) throw error
           })

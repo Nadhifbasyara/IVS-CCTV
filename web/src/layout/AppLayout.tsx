@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
+import { errorMessage } from '../api/client'
 import { useApi } from '../api/useApi'
 import type { Analytics, Role } from '../api/types'
 import { useSession, useSessionState } from '../session/session'
@@ -31,6 +32,12 @@ function SignedIn() {
   const { user, store, stores, setStoreId, logout } = useSession()
   const { data: status } = useApi<{ analytics: Analytics }>('/status', STATUS_REFRESH_MS)
   const [open, setOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+
+  const leave = () => {
+    setLogoutError(null)
+    logout().catch((error) => setLogoutError(`Belum keluar. ${errorMessage(error)}`))
+  }
   const activeStores = stores.filter((item) => item.active)
 
   return (
@@ -64,10 +71,15 @@ function SignedIn() {
             </NavLink>
           ))}
           <span className="menu-user muted">{user.name}</span>
-          <button onClick={() => void logout()}>Keluar</button>
+          <button onClick={leave}>Keluar</button>
         </nav>
       </header>
       <main className="page">
+        {logoutError && (
+          <p className="notice notice-error" role="alert">
+            {logoutError}
+          </p>
+        )}
         <Outlet />
       </main>
     </>

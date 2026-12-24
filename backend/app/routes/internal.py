@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSo
 from fastapi.requests import HTTPConnection
 from pydantic import BaseModel, ValidationError
 
+from app.access import may_watch
 from app.analytics_status import Source
 from app.db import Db
 from app.media import CAMERA_PREFIX, active_cameras
@@ -71,14 +72,18 @@ def _service_allowed(body: MediaRequest, settings) -> bool:
 
 
 @router.post("/media/auth")
-def media_auth(body: MediaRequest, request: Request, viewers: ViewersDep) -> dict[str, str]:
+def media_auth(body: MediaRequest, request: Request, viewers: ViewersDep, db: Db) -> dict[str, str]:
     """Ditanyakan MediaMTX untuk setiap sambungan. Isi jawaban sesuai dokumentasinya."""
     if _service_allowed(body, request.app.state.settings):
         return {}
     if (body.action, body.protocol) == ("read", "webrtc") and body.token and body.id:
         session_hash = viewers.redeem(body.token, body.path)
         if session_hash is not None:
+            # Dicatat sebelum haknya diperiksa, supaya pencabutan di antaranya tidak terlewat.
             viewers.add_media(session_hash, body.id)
+            if not may_watch(db, session_hash, int(body.path.removeprefix(CAMERA_PREFIX))):
+                viewers.remove_media(body.id)
+                raise HTTPException(401, "Tidak diizinkan")
             return {"expireAt": (datetime.now(UTC) + timedelta(seconds=MEDIA_SECONDS)).isoformat()}
     raise HTTPException(401, "Tidak diizinkan")
 

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
+import { unique } from './names'
 
 // Akun dari `python -m app.cli seed-sample`.
 export type Account = 'super' | 'admin-a' | 'pegawai-a' | 'admin-b'
@@ -14,8 +15,6 @@ export async function loginAs(page: Page, username: Account | (string & {}), pas
   expect(response.status(), `login ${username}`).toBe(200)
   return response.json()
 }
-
-export const unique = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`
 
 export async function createEmployee(page: Page, storeId: number, password = 'sandi-pegawai') {
   const username = unique('pegawai')
