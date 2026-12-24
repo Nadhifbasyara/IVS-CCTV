@@ -10,6 +10,7 @@ from app.db import Db, commit_unique
 from app.fields import Name, NewPassword, Username
 from app.models import Role, User
 from app.security import hash_password
+from app.viewers import ViewersDep
 
 router = APIRouter(prefix="/api")
 
@@ -81,22 +82,23 @@ def create_user(store_id: int, body: UserIn, manager: CurrentUser, db: Db) -> Us
 
 
 @router.patch("/users/{user_id}")
-def change_user(user_id: int, body: UserChanges, manager: CurrentUser, db: Db) -> UserOut:
+def change_user(user_id: int, body: UserChanges, manager: CurrentUser, db: Db, viewers: ViewersDep) -> UserOut:
     user = _managed_user(db, manager, user_id)
     changes = body.model_dump(exclude_unset=True)
     if user.id == manager.id and changes.get("active") is False:
         raise HTTPException(409, "Akun sendiri tidak bisa dinonaktifkan")
     for field, value in changes.items():
         setattr(user, field, value)
-    if not user.active:
-        end_sessions(db, user_id=user.id)
+    ended = [] if user.active else end_sessions(db, user_id=user.id)
     db.commit()
+    viewers.disconnect(ended)
     return UserOut.model_validate(user)
 
 
 @router.post("/users/{user_id}/password", status_code=204)
-def reset_password(user_id: int, body: PasswordReset, manager: CurrentUser, db: Db) -> None:
+def reset_password(user_id: int, body: PasswordReset, manager: CurrentUser, db: Db, viewers: ViewersDep) -> None:
     user = _managed_user(db, manager, user_id)
     user.password_hash = hash_password(body.new)
-    end_sessions(db, user_id=user.id)
+    ended = end_sessions(db, user_id=user.id)
     db.commit()
+    viewers.disconnect(ended)

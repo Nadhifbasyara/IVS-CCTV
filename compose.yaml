@@ -1,9 +1,9 @@
-# Lingkungan laptop. Belum ada login, jadi semua port hanya dibuka di komputer ini.
+# Lingkungan laptop. Belum ada HTTPS, jadi semua port hanya dibuka di komputer ini.
 x-publisher: &publisher
   image: bluenviron/mediamtx:1.23.0-ffmpeg
   entrypoint: ffmpeg
   restart: always
-  depends_on: [mediamtx]
+  depends_on: [mediamtx, backend]
 
 services:
   mediamtx:
@@ -12,7 +12,6 @@ services:
     volumes:
       - ./infra/mediamtx.yml:/mediamtx.yml:ro
     ports:
-      - 127.0.0.1:8554:8554
       - 127.0.0.1:8889:8889
       - 127.0.0.1:8189:8189/udp
 
@@ -23,7 +22,7 @@ services:
       -hide_banner -loglevel warning -re
       -f lavfi -i "color=gray:s=1280x720:r=15[bg];color=red:s=100x100:r=15[sq];[bg][sq]overlay=x='mod(t*200,1180)':y=310"
       -c:v libx264 -preset veryfast -pix_fmt yuv420p -bf 0 -g 30 -b:v 2M
-      -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/marker
+      -f rtsp -rtsp_transport tcp rtsp://publisher:${PUBLISH_PASSWORD:?isi PUBLISH_PASSWORD di .env}@mediamtx:8554/test/marker
 
   # media/resto1.mp4 sudah disiapkan 720p, 15 FPS, H.264 tanpa B-frame (lihat README).
   publisher-resto1:
@@ -33,7 +32,7 @@ services:
     command: >-
       -hide_banner -loglevel warning -re -stream_loop -1 -i /media/resto1.mp4
       -an -c:v copy
-      -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/resto1
+      -f rtsp -rtsp_transport tcp rtsp://publisher:${PUBLISH_PASSWORD}@mediamtx:8554/test/resto1
 
   engine:
     build: ./engine
@@ -74,11 +73,10 @@ services:
       DATABASE_URL: postgresql+psycopg://ivs:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}@db:5432/ivs
       INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
       MEDIA_TOKEN: ${MEDIA_TOKEN:?isi MEDIA_TOKEN di .env}
+      PUBLISH_PASSWORD: ${PUBLISH_PASSWORD}
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
     volumes:
       - ./backend:/app:ro
-    ports:
-      - 127.0.0.1:8000:8000
 
   web:
     image: node:24-slim

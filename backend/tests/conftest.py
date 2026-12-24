@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db import make_engine
 from app.main import create_app
+from app.media import MediaServerError
 from app.models import Base, Camera, Role, Store, User
 from app.settings import Settings
 
@@ -50,12 +51,53 @@ def db(engine):
 
 @pytest.fixture
 def settings(database_url):
-    return Settings(database_url=database_url, ingest_token="rahasia", media_token="media", cookie_secure=False)
+    return Settings(
+        database_url=database_url, ingest_token="rahasia", media_token="media", publish_password="kirim", cookie_secure=False
+    )
+
+
+class FakeMedia:
+    """Pengganti MediaMTX di memori."""
+
+    def __init__(self):
+        self.paths: dict[str, str] = {}
+        self.ready: set[str] = set()
+        self.kicked: list[str] = []
+        self.down = False
+
+    def _check(self):
+        if self.down:
+            raise MediaServerError("mati")
+
+    def configured(self):
+        self._check()
+        return dict(self.paths)
+
+    def put(self, path, source):
+        self._check()
+        self.paths[path] = source
+
+    def remove(self, path):
+        self._check()
+        del self.paths[path]
+
+    def online(self):
+        self._check()
+        return set(self.ready)
+
+    def kick(self, media_id):
+        self._check()
+        self.kicked.append(media_id)
 
 
 @pytest.fixture
-def app(db, settings):
-    return create_app(settings)
+def media():
+    return FakeMedia()
+
+
+@pytest.fixture
+def app(db, settings, media):
+    return create_app(settings, media=media, background=False)
 
 
 @pytest.fixture

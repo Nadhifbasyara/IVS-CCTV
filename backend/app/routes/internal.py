@@ -1,0 +1,108 @@
+"""Endpoint untuk MediaMTX dan mesin analitik. Tidak diteruskan ke browser."""
+
+import logging
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.requests import HTTPConnection
+from pydantic import BaseModel, ValidationError
+
+from app.db import Db
+from app.media import CAMERA_PREFIX, active_cameras
+from app.viewers import MEDIA_SECONDS, ViewersDep
+
+TEST_PREFIX = "test/"
+
+log = logging.getLogger("uvicorn.error")
+router = APIRouter(prefix="/internal")
+
+
+class Box(BaseModel):
+    x: float
+    y: float
+    w: float
+    h: float
+    conf: float
+    track_id: int | None
+    zone: str | None
+
+
+class BoxPacket(BaseModel):
+    camera: str
+    t_ms: int
+    rtp: int
+    boxes: list[Box]
+
+
+class MediaRequest(BaseModel):
+    user: str = ""
+    password: str = ""
+    token: str = ""
+    action: str
+    path: str = ""
+    protocol: str = ""
+    id: str | None = None
+
+
+def _same(given: str, expected: str) -> bool:
+    return bool(expected) and secrets.compare_digest(given.encode(), expected.encode())
+
+
+def _is_engine(conn: HTTPConnection) -> bool:
+    return _same(conn.headers.get("authorization", ""), f"Bearer {conn.app.state.settings.ingest_token}")
+
+
+def _engine_only(request: Request) -> None:
+    if not _is_engine(request):
+        raise HTTPException(401, "Token tidak sah")
+
+
+def _service_allowed(body: MediaRequest, settings) -> bool:
+    if body.user == "engine" and _same(body.password, settings.media_token):
+        return (body.action, body.protocol) == ("read", "rtsp") and body.path.startswith(CAMERA_PREFIX)
+    if body.user == "backend" and _same(body.password, settings.media_token):
+        return body.action == "api"
+    if body.user == "publisher" and _same(body.password, settings.publish_password):
+        return body.action in ("publish", "read") and body.path.startswith(TEST_PREFIX)
+    return False
+
+
+@router.post("/media/auth")
+def media_auth(body: MediaRequest, request: Request, viewers: ViewersDep) -> dict[str, str]:
+    """Ditanyakan MediaMTX untuk setiap sambungan. Isi jawaban sesuai dokumentasinya."""
+    if _service_allowed(body, request.app.state.settings):
+        return {}
+    if (body.action, body.protocol) == ("read", "webrtc") and body.token and body.id:
+        session_hash = viewers.redeem(body.token, body.path)
+        if session_hash is not None:
+            viewers.add_media(session_hash, body.id)
+            return {"expireAt": (datetime.now(UTC) + timedelta(seconds=MEDIA_SECONDS)).isoformat()}
+    raise HTTPException(401, "Tidak diizinkan")
+
+
+@router.get("/cameras", dependencies=[Depends(_engine_only)])
+def cameras(db: Db, request: Request) -> list[dict[str, str]]:
+    base = request.app.state.settings.media_rtsp_url
+    return [{"path": camera.path, "rtsp_url": f"{base}/{camera.path}"} for camera in active_cameras(db)]
+
+
+@router.websocket("/ingest")
+async def ingest(ws: WebSocket) -> None:
+    if not _is_engine(ws):
+        log.warning("mesin analitik ditolak: token salah")
+        await ws.close(status.WS_1008_POLICY_VIOLATION)
+        return
+    await ws.accept()
+    relay = ws.app.state.relay
+    try:
+        while True:
+            text = await ws.receive_text()
+            try:
+                packet = BoxPacket.model_validate_json(text)
+            except ValidationError as error:
+                log.warning("paket diabaikan: %d kesalahan", error.error_count())
+                continue
+            relay.publish(packet.camera, packet.model_dump_json())
+    except WebSocketDisconnect:
+        pass

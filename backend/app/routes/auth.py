@@ -9,6 +9,7 @@ from app.db import Db
 from app.fields import NewPassword
 from app.models import LoginAttempt, LoginSession, Role, User
 from app.security import DUMMY_HASH, hash_password, new_token, verify_password
+from app.viewers import ViewersDep
 
 SESSION_LIFETIME = timedelta(days=30)
 MAX_ATTEMPTS = 5
@@ -79,9 +80,10 @@ def login(body: LoginIn, request: Request, response: Response, db: Db) -> Me:
 
 
 @router.post("/logout", status_code=204)
-def logout(session: CurrentSession, response: Response, db: Db) -> None:
+def logout(session: CurrentSession, response: Response, db: Db, viewers: ViewersDep) -> None:
     db.delete(session)
     db.commit()
+    viewers.disconnect([session.token_hash])
     response.delete_cookie(SESSION_COOKIE)
 
 
@@ -91,10 +93,11 @@ def me(user: CurrentUser) -> Me:
 
 
 @router.post("/me/password", status_code=204)
-def change_password(body: PasswordIn, session: CurrentSession, db: Db) -> None:
+def change_password(body: PasswordIn, session: CurrentSession, db: Db, viewers: ViewersDep) -> None:
     user = session.user
     if not verify_password(user.password_hash, body.current):
         raise HTTPException(400, "Kata sandi sekarang salah")
     user.password_hash = hash_password(body.new)
-    end_sessions(db, user_id=user.id, except_hash=session.token_hash)
+    ended = end_sessions(db, user_id=user.id, except_hash=session.token_hash)
     db.commit()
+    viewers.disconnect(ended)

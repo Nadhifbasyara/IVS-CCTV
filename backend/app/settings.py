@@ -8,6 +8,12 @@ class Settings:
     ingest_token: str
     media_token: str
     cookie_secure: bool
+    # Kosong berarti pengirim video uji tidak diizinkan.
+    publish_password: str = ""
+    media_api_url: str = "http://mediamtx:9997"
+    media_rtsp_url: str = "rtsp://mediamtx:8554"
+    # Alamat MediaMTX dilihat dari browser.
+    whep_base_url: str = "http://localhost:8889"
 
 
 def load_settings() -> Settings:
@@ -22,4 +28,5 @@ def load_settings() -> Settings:
         ingest_token=required("INGEST_TOKEN"),
         media_token=required("MEDIA_TOKEN"),
         cookie_secure=os.environ.get("COOKIE_SECURE") == "1",
+        publish_password=os.environ.get("PUBLISH_PASSWORD", ""),
     )

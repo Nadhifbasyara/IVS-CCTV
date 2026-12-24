@@ -1,13 +1,15 @@
 from datetime import time
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from app.access import CurrentUser, current_superadmin, end_sessions, not_found
 from app.db import Db, commit_unique
 from app.fields import Name, Timezone
+from app.media import reconcile
 from app.models import Role, Store
+from app.viewers import ViewersDep
 
 NAME_TAKEN = "Nama toko sudah dipakai"
 
@@ -62,13 +64,16 @@ def create_store(body: StoreIn, db: Db) -> StoreOut:
 
 
 @router.patch("/{store_id}", dependencies=[Depends(current_superadmin)])
-def change_store(store_id: int, body: StoreChanges, db: Db) -> StoreOut:
+def change_store(store_id: int, body: StoreChanges, db: Db, request: Request, viewers: ViewersDep) -> StoreOut:
     store = db.get(Store, store_id)
     if store is None:
         raise not_found()
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(store, field, value)
-    if not store.active:
-        end_sessions(db, store_id=store.id)
+    ended = [] if store.active else end_sessions(db, store_id=store.id)
     commit_unique(db, NAME_TAKEN)
-    return StoreOut.model_validate(store)
+    out = StoreOut.model_validate(store)
+    viewers.disconnect(ended)
+    if "active" in body.model_fields_set:
+        reconcile(db, request.app.state.media)
+    return out

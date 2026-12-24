@@ -1,6 +1,14 @@
 # MediaMTX adalah satu-satunya bagian yang terhubung ke kamera.
 logLevel: info
 
+# Backend memutuskan siapa yang boleh membuka, mengirim, dan mengatur.
+authMethod: http
+authHTTPAddress: http://backend:8000/internal/media/auth
+
+# Dipakai backend untuk mendaftarkan kamera. Port ini tidak dibuka ke luar Docker.
+api: yes
+apiAddress: :9997
+
 rtsp: yes
 rtspAddress: :8554
 rtspTransports: [tcp]
@@ -23,5 +31,5 @@ pathDefaults:
   useAbsoluteTimestamp: false
 
 paths:
-  marker:
-  resto1:
+  # Video uji di laptop. Kamera toko didaftarkan backend dengan nama cam-<id>.
+  "~^test/":
