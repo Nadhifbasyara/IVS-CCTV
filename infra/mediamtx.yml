@@ -15,7 +15,7 @@ rtspTransports: [tcp]
 
 webrtc: yes
 webrtcAddress: :8889
-webrtcAllowOrigins: ['http://localhost:5173']
+webrtcAllowOrigins: ['http://localhost:5173', 'http://127.0.0.1:5173']
 webrtcLocalUDPAddress: :8189
 webrtcAdditionalHosts: [127.0.0.1]
 
