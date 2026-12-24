@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 from app.db import make_engine
 from app.fields import validation_error
 from app.relay import Relay
-from app.routes import auth
+from app.routes import auth, stores, users
 from app.settings import Settings, load_settings
 
 log = logging.getLogger("uvicorn.error")
@@ -50,7 +50,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
     app.add_exception_handler(RequestValidationError, validation_error)
-    app.include_router(auth.router)
+    for module in (auth, stores, users):
+        app.include_router(module.router)
     relay = Relay()
 
     @app.get("/api/health")

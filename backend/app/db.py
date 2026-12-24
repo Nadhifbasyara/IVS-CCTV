@@ -1,9 +1,10 @@
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from fastapi.requests import HTTPConnection
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 
@@ -22,3 +23,12 @@ def _session(conn: HTTPConnection) -> Iterator[Session]:
 
 
 Db = Annotated[Session, Depends(_session)]
+
+
+def commit_unique(db: Session, message: str) -> None:
+    """Commit, atau 409 dengan `message` jika nama yang harus unik sudah ada."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, message) from None

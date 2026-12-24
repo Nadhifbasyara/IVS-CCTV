@@ -1,6 +1,8 @@
 """Jenis isian yang dipakai beberapa endpoint, dan pesan kesalahannya."""
 
+import re
 from typing import Annotated
+from zoneinfo import available_timezones
 
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
@@ -30,6 +32,21 @@ def _password(value: str) -> str:
     return value
 
 
+def _username(value: str) -> str:
+    value = value.strip().lower()
+    if not re.fullmatch(r"[a-z0-9._-]{3,50}", value):
+        raise ValueError("Username 3-50 karakter: huruf, angka, titik, garis bawah, atau strip")
+    return value
+
+
+def _timezone(value: str) -> str:
+    if value not in available_timezones():
+        raise ValueError("Zona waktu tidak dikenal")
+    return value
+
+
+Username = Annotated[str, AfterValidator(_username)]
+Timezone = Annotated[str, AfterValidator(_timezone)]
 NewPassword = Annotated[str, AfterValidator(_password)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
