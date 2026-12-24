@@ -29,7 +29,7 @@ Rancangan belum mengatur hal-hal ini. Nilai di bawah dipakai kecuali kamu mengub
 | Hal | Pilihan |
 |---|---|
 | Login memakai | Username dan kata sandi, minimal 8 karakter. Tanpa email |
-| Lama login | 7 hari, lalu masuk lagi |
+| Lama login | 30 hari sejak masuk, lalu masuk lagi (diputuskan Nadhif) |
 | Salah kata sandi | 5 kali dalam 15 menit untuk username dan alamat IP yang sama, lalu ditolak sampai jendela 15 menit itu lewat |
 | Lupa kata sandi | Admin mengganti kata sandi pegawai, superadmin mengganti milik siapa saja. Superadmin yang lupa memakai perintah di server |
 | Superadmin pertama | Dibuat lewat perintah di server, bukan lewat website |
@@ -109,7 +109,7 @@ Rancangan belum mengatur hal-hal ini. Nilai di bawah dipakai kecuali kamu mengub
   - `end_sessions(db, *, user_id=None, store_id=None, except_hash=None) -> list[str]`, mengembalikan hash sesi yang dihapus
   - `POST /api/login {username, password}` dan `GET /api/me` → `{id, name, username, role, store: {id, name} | null}`; `POST /api/logout`; `POST /api/me/password {current, new}`
   - `python -m app.cli create-superadmin <username> <nama>`, sandi diminta lewat `getpass`; username yang sudah ada diganti sandinya
-  - Cookie `ivs_session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 7 hari, `Secure` jika `COOKIE_SECURE=1`
+  - Cookie `ivs_session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 hari, `Secure` jika `COOKIE_SECURE=1`
 
 - [ ] **Step 1:** Tulis tes:
 
