@@ -49,6 +49,16 @@ services:
     volumes:
       - ./engine:/app:ro
 
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
+    volumes:
+      - ./backend:/app:ro
+    ports:
+      - 127.0.0.1:8000:8000
+
   web:
     image: node:24-slim
     working_dir: /app
