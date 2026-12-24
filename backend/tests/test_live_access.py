@@ -129,8 +129,8 @@ def test_boxes_socket_without_login_closed_1008(client, camera):
     assert closed_code(client, f"/ws/boxes/{camera.id}") == 1008
 
 
-def packet(path, t_ms=1):
-    return json.dumps({"camera": path, "t_ms": t_ms, "rtp": 9, "boxes": []})
+def packet(path, t_ms=1, source="deepstream"):
+    return json.dumps({"camera": path, "source": source, "t_ms": t_ms, "rtp": 9, "boxes": []})
 
 
 def test_viewer_gets_boxes_of_own_camera(client, camera, employee):

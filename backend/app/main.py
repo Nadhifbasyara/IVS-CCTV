@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 
+from app.analytics_status import AnalyticsStatus
 from app.db import make_engine, open_session
 from app.fields import validation_error
 from app.media import MediaMtx, MediaServer, MediaServerError, reconcile
@@ -61,6 +62,7 @@ def create_app(
     app.state.media = media
     app.state.relay = Relay()
     app.state.viewers = Viewers(kick)
+    app.state.analytics = AnalyticsStatus()
     app.add_exception_handler(RequestValidationError, validation_error)
     for module in (auth, stores, users, cameras, live, internal):
         app.include_router(module.router)

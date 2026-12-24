@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSo
 from fastapi.requests import HTTPConnection
 from pydantic import BaseModel, ValidationError
 
+from app.analytics_status import Source
 from app.db import Db
 from app.media import CAMERA_PREFIX, active_cameras
 from app.viewers import MEDIA_SECONDS, ViewersDep
@@ -33,6 +34,7 @@ class BoxPacket(BaseModel):
     t_ms: int
     rtp: int
     boxes: list[Box]
+    source: Source
 
 
 class MediaRequest(BaseModel):
@@ -103,6 +105,7 @@ async def ingest(ws: WebSocket) -> None:
             except ValidationError as error:
                 log.warning("paket diabaikan: %d kesalahan", error.error_count())
                 continue
+            ws.app.state.analytics.observe(packet.source)
             relay.publish(packet.camera, packet.model_dump_json())
     except WebSocketDisconnect:
         pass

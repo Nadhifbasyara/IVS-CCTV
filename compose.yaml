@@ -37,12 +37,12 @@ services:
   engine:
     build: ./engine
     restart: unless-stopped
-    depends_on: [mediamtx]
+    depends_on: [mediamtx, backend]
     environment:
-      CAMERA: marker
-      RTSP_URL: rtsp://mediamtx:8554/marker
-      BACKEND_URL: ws://backend:8000/ws/ingest
+      BACKEND_URL: http://backend:8000
       INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
+      MEDIA_TOKEN: ${MEDIA_TOKEN:?isi MEDIA_TOKEN di .env}
+      ENGINE_MODE: ${ENGINE_MODE:-sample}
       LOG_PACKETS: ${LOG_PACKETS:-0}
       DEBUG_OFFSET_MS: ${DEBUG_OFFSET_MS:-0}
     volumes:
@@ -74,6 +74,8 @@ services:
       INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
       MEDIA_TOKEN: ${MEDIA_TOKEN:?isi MEDIA_TOKEN di .env}
       PUBLISH_PASSWORD: ${PUBLISH_PASSWORD}
+      # Hanya untuk perintah seed-sample di laptop.
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
     volumes:
       - ./backend:/app:ro

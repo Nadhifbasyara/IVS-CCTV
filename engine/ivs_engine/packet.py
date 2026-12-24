@@ -21,6 +21,8 @@ class BoxPacket:
     t_ms: int
     rtp: int
     boxes: tuple[Box, ...]
+    # "sample", "marker", atau "deepstream". Dua yang pertama ditandai Data contoh di website.
+    source: str
 
     def to_json(self) -> str:
         return json.dumps(asdict(self))

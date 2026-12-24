@@ -1,10 +1,11 @@
 import asyncio
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket, status
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from app.access import SESSION_COOKIE, CurrentSession, find_session, get_camera
+from app.access import SESSION_COOKIE, CurrentSession, current_user, find_session, get_camera
+from app.analytics_status import Status
 from app.db import Db, open_session
 from app.models import Camera
 from app.security import hash_token
@@ -16,6 +17,15 @@ router = APIRouter()
 class Live(BaseModel):
     whep_url: str
     token: str
+
+
+class AnalyticsOut(BaseModel):
+    analytics: Status
+
+
+@router.get("/api/status", dependencies=[Depends(current_user)])
+def analytics_status(request: Request) -> AnalyticsOut:
+    return AnalyticsOut(analytics=request.app.state.analytics.current())
 
 
 @router.post("/api/cameras/{camera_id}/live")

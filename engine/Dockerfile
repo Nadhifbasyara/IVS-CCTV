@@ -9,4 +9,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY . .
-CMD ["python3", "-m", "ivs_engine.run_marker"]
+CMD ["python3", "-m", "ivs_engine.run_laptop"]

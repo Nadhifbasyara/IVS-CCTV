@@ -5,10 +5,12 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import make_url, text
 from sqlalchemy.orm import Session
 
+from app import security
 from app.db import make_engine
 from app.main import create_app
 from app.media import MediaServerError
@@ -16,6 +18,9 @@ from app.models import Base, Camera, Role, Store, User
 from app.settings import Settings
 
 TEST_DB = "ivs_test"
+
+# Hash murah supaya tes cepat. Hash di aplikasi tetap memakai pengaturan bawaan.
+security._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
 
 
 @pytest.fixture(scope="session")

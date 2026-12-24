@@ -1,7 +1,12 @@
-"""Perintah di server: python -m app.cli create-superadmin <username> <nama>"""
+"""Perintah di server:
+
+python -m app.cli create-superadmin <username> <nama>
+python -m app.cli seed-sample        (hanya untuk laptop)
+"""
 
 import argparse
 import getpass
+import os
 import sys
 
 from sqlalchemy import select
@@ -9,9 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.access import end_sessions
 from app.db import make_engine, open_session
-from app.models import Role, User
+from app.models import Camera, Role, Store, User
 from app.security import hash_password
-from app.settings import load_settings
+from app.settings import Settings, load_settings
 
 
 def create_superadmin(db: Session, username: str, name: str, password: str) -> None:
@@ -31,18 +36,64 @@ def create_superadmin(db: Session, username: str, name: str, password: str) -> N
     db.commit()
 
 
+def seed_sample(db: Session, settings: Settings, password: str) -> None:
+    """Dua toko, empat akun, dan tiga kamera contoh. Aman dijalankan berulang."""
+    if settings.cookie_secure:
+        raise ValueError("Data contoh hanya untuk laptop")
+    if len(password) < 8:
+        raise ValueError("SEED_PASSWORD minimal 8 karakter")
+
+    def get_or_new(model, **key):
+        found = db.scalar(select(model).filter_by(**key))
+        if found is None:
+            found = model(**key)
+            db.add(found)
+        return found
+
+    stores = {name: get_or_new(Store, name=name) for name in ("Toko A", "Toko B")}
+    db.flush()
+
+    password_hash = hash_password(password)
+    for username, name, role, store in (
+        ("super", "Superadmin", Role.superadmin, None),
+        ("admin-a", "Admin Toko A", Role.admin, "Toko A"),
+        ("pegawai-a", "Pegawai Toko A", Role.employee, "Toko A"),
+        ("admin-b", "Admin Toko B", Role.admin, "Toko B"),
+    ):
+        user = get_or_new(User, username=username)
+        user.name, user.role, user.active = name, role, True
+        user.store_id = stores[store].id if store else None
+        user.password_hash = password_hash
+
+    source = settings.media_rtsp_url.replace("://", f"://publisher:{settings.publish_password}@")
+    for store, name, stream in (
+        ("Toko A", "Kamera Uji", "marker"),
+        ("Toko A", "Area Makan", "resto1"),
+        ("Toko B", "Kasir", "resto1"),
+    ):
+        camera = get_or_new(Camera, store_id=stores[store].id, name=name)
+        camera.rtsp_url, camera.enabled = f"{source}/test/{stream}", True
+    db.commit()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     superadmin = commands.add_parser("create-superadmin", help="buat superadmin atau ganti sandinya")
     superadmin.add_argument("username")
     superadmin.add_argument("nama")
+    commands.add_parser("seed-sample", help="isi data contoh, sandinya dari SEED_PASSWORD")
     args = parser.parse_args()
+    settings = load_settings()
 
-    with open_session(make_engine(load_settings().database_url)) as db:
+    with open_session(make_engine(settings.database_url)) as db:
         try:
-            create_superadmin(db, args.username, args.nama, getpass.getpass("Kata sandi: "))
-            print("Superadmin tersimpan.")
+            if args.command == "create-superadmin":
+                create_superadmin(db, args.username, args.nama, getpass.getpass("Kata sandi: "))
+                print("Superadmin tersimpan.")
+            else:
+                seed_sample(db, settings, os.environ.get("SEED_PASSWORD", ""))
+                print("Data contoh tersimpan. Akun: super, admin-a, pegawai-a, admin-b.")
         except ValueError as error:
             sys.exit(str(error))
 
