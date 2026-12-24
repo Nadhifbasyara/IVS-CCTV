@@ -14,7 +14,7 @@ gi.require_version("GstApp", "1.0")
 from gi.repository import Gst, GstApp  # noqa: E402, F401
 import numpy as np  # noqa: E402
 
-from ivs_engine.clock import PtsClock, is_plausible  # noqa: E402
+from ivs_engine.clock import PtsClock, rtp_timestamp  # noqa: E402
 from ivs_engine.marker import find_red_square  # noqa: E402
 from ivs_engine.packet import BoxPacket  # noqa: E402
 from ivs_engine.publish import QUEUE_SIZE, publish, put_latest  # noqa: E402
@@ -42,8 +42,8 @@ class MarkerPipeline:
             "! video/x-raw,format=RGB ! appsink name=sink sync=false max-buffers=2 drop=true emit-signals=true"
         )
         self._pipeline.get_by_name("src").set_property("location", rtsp_url)
-        self._pipeline.get_by_name("depay").get_static_pad("src").add_probe(
-            Gst.PadProbeType.BUFFER, self._on_depayed
+        self._pipeline.get_by_name("depay").get_static_pad("sink").add_probe(
+            Gst.PadProbeType.BUFFER, self._on_rtp_packet
         )
         self._pipeline.get_by_name("sink").connect("new-sample", self._on_frame)
 
@@ -61,21 +61,23 @@ class MarkerPipeline:
             return "aliran berakhir"
         return message.parse_error()[0].message
 
-    def _on_depayed(self, _pad, info):
+    def _on_rtp_packet(self, _pad, info):
         buffer = info.get_buffer()
         meta = buffer.get_reference_timestamp_meta(self._ntp_caps)
-        self._clock.record(buffer.pts, meta.timestamp if meta else None)
+        self._clock.record(buffer.pts, meta.timestamp if meta else None, rtp_timestamp(buffer.extract_dup(0, 8)))
         return Gst.PadProbeReturn.OK
 
     def _on_frame(self, sink):
         sample = sink.emit("pull-sample")
         self.last_frame = time.monotonic()
         buffer = sample.get_buffer()
-        t_ms = self._clock.lookup(buffer.pts)
-        # Lebih baik tanpa kotak daripada kotak dengan waktu yang salah.
-        if t_ms is not None and is_plausible(t_ms, time.time() * 1000):
+        frame = self._clock.lookup(buffer.pts)
+        # Lebih baik tanpa kotak daripada kotak di frame yang salah.
+        if frame is not None:
+            t_ms = frame.not_after(time.time() * 1000).t_ms + self._offset_ms
+            rtp = (frame.rtp + self._offset_ms * 90) % 2**32
             box = find_red_square(self._to_rgb(sample.get_caps(), buffer))
-            self._emit(BoxPacket(self._camera, t_ms + self._offset_ms, (box,) if box else ()))
+            self._emit(BoxPacket(self._camera, t_ms, rtp, (box,) if box else ()))
         return Gst.FlowReturn.OK
 
     @staticmethod

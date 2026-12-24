@@ -24,6 +24,7 @@ class Box(BaseModel):
 class BoxPacket(BaseModel):
     camera: str
     t_ms: int
+    rtp: int
     boxes: list[Box]
 
 

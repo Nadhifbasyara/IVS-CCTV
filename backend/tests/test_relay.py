@@ -18,7 +18,7 @@ def client():
 
 
 def packet(camera, t_ms):
-    return json.dumps({"camera": camera, "t_ms": t_ms, "boxes": []})
+    return json.dumps({"camera": camera, "t_ms": t_ms, "rtp": 9, "boxes": []})
 
 
 def test_health(client):
@@ -29,7 +29,7 @@ def test_viewer_gets_only_its_camera(client):
     with client.websocket_connect("/ws/boxes/a") as viewer, client.websocket_connect(INGEST) as engine:
         engine.send_text(packet("b", 1))
         engine.send_text(packet("a", 2))
-        assert viewer.receive_json() == {"camera": "a", "t_ms": 2, "boxes": []}
+        assert viewer.receive_json() == {"camera": "a", "t_ms": 2, "rtp": 9, "boxes": []}
 
 
 @pytest.mark.parametrize("url", ["/ws/ingest?token=salah", "/ws/ingest"])

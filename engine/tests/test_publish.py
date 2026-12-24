@@ -11,7 +11,7 @@ def test_put_latest_drops_oldest():
     async def run():
         queue = asyncio.Queue(maxsize=30)
         for i in range(40):
-            put_latest(queue, BoxPacket("a", i, ()))
+            put_latest(queue, BoxPacket("a", i, 0, ()))
         return [queue.get_nowait().t_ms for _ in range(queue.qsize())]
 
     assert asyncio.run(run()) == list(range(10, 40))
@@ -27,7 +27,7 @@ def test_publish_reconnects_after_server_closes():
 
         async def feed(queue):
             for i in range(1000):
-                put_latest(queue, BoxPacket("a", i, ()))
+                put_latest(queue, BoxPacket("a", i, 0, ()))
                 await asyncio.sleep(0.05)
 
         async with websockets.serve(server, "127.0.0.1", 0) as srv:

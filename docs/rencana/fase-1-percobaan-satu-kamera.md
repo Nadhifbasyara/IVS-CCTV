@@ -18,6 +18,8 @@ Lihat [README](README.md#global-constraints). Khusus fase ini:
 - Format paket kotak: `{"camera": str, "t_ms": int, "boxes": [{"x","y","w","h","conf": float, "track_id": int|null, "zone": str|null}]}`. Pelacakan dan zona belum ada di fase ini, jadi keduanya `null`.
 - Paket tetap dikirim ketika tidak ada orang, dengan `boxes: []`.
 
+> **Perubahan 2026-12-24:** MediaMTX 1.23.0 tidak mendukung `abs-capture-time`. Kotak dicocokkan lewat nomor RTP: paket mendapat `"rtp": int`, `PtsClock.record(pts, ntp, rtp)` menghasilkan `FrameTime(t_ms, rtp)`, `rtpDeltaMs` menggantikan `toUnixMs` dan `frameCaptureMs`, dan mode `capture` bernama `exact`. Task 6 juga harus mengisi `rtp`, yang dibaca dari kepala paket sebelum `rtph264depay`. Alasannya di [`../hasil/fase-1-sinkronisasi.md`](../hasil/fase-1-sinkronisasi.md).
+
 ## Review Focus
 
 1. **Aliran baru tersambung dan waktu dari RTCP belum datang**: paket tidak dikirim, bukan dikirim dengan waktu salah (Task 2).
@@ -56,15 +58,15 @@ Lihat [README](README.md#global-constraints). Khusus fase ini:
 **Interfaces:**
 - Produces: `connectWhep(url: string, video: HTMLVideoElement): Promise<RTCPeerConnection>`; `<LivePlayer camera={string} />`; aliran MediaMTX `marker` dan `resto1`.
 
-- [ ] **Step 1:** `git init`. `.gitignore` memuat `.env`, `node_modules/`, `media/`, `*.engine`, `__pycache__/`. Commit `docs/`.
-- [ ] **Step 2:** Tulis `infra/mediamtx.yml`: path `marker` dan `resto1` dengan `source: publisher`, `pathDefaults.useAbsoluteTimestamp: false`, `webrtcAdditionalHosts: [127.0.0.1]`, UDP 8189.
-- [ ] **Step 3:** Tulis `compose.yaml` dengan `bluenviron/mediamtx:1.23.0` dan dua layanan `publisher` ffmpeg. Aliran `marker`: 1280×720, 15 FPS, latar abu-abu, kotak merah 100×100 di `y=310`, `x=mod(t*200,1180)` (200 piksel per detik). Aliran `resto1`: `media/resto1.mp4` diulang terus. Encode keduanya `libx264 -bf 0 -g 30 -b:v 2M`.
-- [ ] **Step 4:** Tulis tes Playwright `live.spec.ts` (`channel: 'chrome'`) yang membuka `/?camera=marker`, lalu memastikan `video.videoWidth === 1280` dan `currentTime` bertambah dalam 10 detik.
-- [ ] **Step 5:** Jalankan `npx playwright test live`. Expected: FAIL karena pemutar belum ada.
-- [ ] **Step 6:** Tulis `connectWhep`: transceiver `recvonly`, POST SDP ke `http://localhost:8889/<camera>/whep`, pasang jawabannya. Pastikan alamat WHEP benar dengan melihat log MediaMTX. Lempar `Error("Video tidak bisa dibuka")` jika status bukan 201.
-- [ ] **Step 7:** Tulis `LivePlayer` yang memutar video tanpa suara dan menyambung ulang setiap 3 detik jika koneksi `failed`.
-- [ ] **Step 8:** `docker compose up -d`, lalu `npx playwright test live`. Expected: PASS untuk `marker` dan `resto1`.
-- [ ] **Step 9:** Commit `feat: tampilkan video live lewat WebRTC`.
+- [x] **Step 1:** `git init`. `.gitignore` memuat `.env`, `node_modules/`, `media/`, `*.engine`, `__pycache__/`. Commit `docs/`.
+- [x] **Step 2:** Tulis `infra/mediamtx.yml`: path `marker` dan `resto1` dengan `source: publisher`, `pathDefaults.useAbsoluteTimestamp: false`, `webrtcAdditionalHosts: [127.0.0.1]`, UDP 8189.
+- [x] **Step 3:** Tulis `compose.yaml` dengan `bluenviron/mediamtx:1.23.0` dan dua layanan `publisher` ffmpeg. Aliran `marker`: 1280×720, 15 FPS, latar abu-abu, kotak merah 100×100 di `y=310`, `x=mod(t*200,1180)` (200 piksel per detik). Aliran `resto1`: `media/resto1.mp4` diulang terus. Encode keduanya `libx264 -bf 0 -g 30 -b:v 2M`.
+- [x] **Step 4:** Tulis tes Playwright `live.spec.ts` (`channel: 'chrome'`) yang membuka `/?camera=marker`, lalu memastikan `video.videoWidth === 1280` dan `currentTime` bertambah dalam 10 detik.
+- [x] **Step 5:** Jalankan `npx playwright test live`. Expected: FAIL karena pemutar belum ada.
+- [x] **Step 6:** Tulis `connectWhep`: transceiver `recvonly`, POST SDP ke `http://localhost:8889/<camera>/whep`, pasang jawabannya. Pastikan alamat WHEP benar dengan melihat log MediaMTX. Lempar `Error("Video tidak bisa dibuka")` jika status bukan 201.
+- [x] **Step 7:** Tulis `LivePlayer` yang memutar video tanpa suara dan menyambung ulang setiap 3 detik jika koneksi `failed`.
+- [x] **Step 8:** `docker compose up -d`, lalu `npx playwright test live`. Expected: PASS untuk `marker` dan `resto1`.
+- [x] **Step 9:** Commit `feat: tampilkan video live lewat WebRTC`.
 
 ### Task 2: Mesin analitik laptop dengan waktu frame yang benar
 
@@ -80,7 +82,7 @@ Lihat [README](README.md#global-constraints). Khusus fase ini:
   - `find_red_square(rgb: numpy.ndarray) -> Box | None`
   - `async publish(queue: asyncio.Queue[BoxPacket], url: str) -> None`
 
-- [ ] **Step 1: Tulis tes yang gagal**
+- [x] **Step 1: Tulis tes yang gagal**
 
 ```python
 def test_empty_packet_keeps_boxes_list():
@@ -112,13 +114,13 @@ def test_no_square():
     assert find_red_square(np.full((720, 1280, 3), 128, np.uint8)) is None
 ```
 
-- [ ] **Step 2:** `docker compose run --rm engine pytest`. Expected: FAIL (modul belum ada).
-- [ ] **Step 3:** Implementasikan `packet.py`, `clock.py`, `marker.py`. `PtsClock` menyimpan 300 frame terakhir, mencocokkan PTS dengan toleransi 5 ms, dan mengosongkan isinya jika PTS mundur lebih dari 1 detik.
-- [ ] **Step 4:** Jalankan tes lagi. Expected: PASS.
-- [ ] **Step 5:** Tulis `run_marker.py`: `rtspsrc add-reference-timestamp-meta=true protocols=tcp ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! RGB ! appsink`. Probe setelah depay membaca `buffer.get_reference_timestamp_meta(Gst.Caps("timestamp/x-ntp"))` dan mengisi `PtsClock`. Frame dengan waktu `None` tidak dikirim. Jika pipeline error atau 5 detik tanpa frame, pipeline dibuat ulang.
-- [ ] **Step 6:** Tulis `publish.py`: mengirim ke `ws://backend:8000/ws/ingest?token=$INGEST_TOKEN`, menyambung ulang setelah 1 detik, dan membuang paket lama jika antrean lebih dari 30.
-- [ ] **Step 7:** Jalankan engine dengan `LOG_PACKETS=1`. Expected: sekitar 15 paket per detik dan `t_ms` berselisih kurang dari 2 detik dari jam container MediaMTX. Mulai ulang `publisher`. Expected: paket kembali dalam 10 detik.
-- [ ] **Step 8:** Commit `feat: mesin analitik laptop dengan waktu frame`.
+- [x] **Step 2:** `docker compose run --rm engine pytest`. Expected: FAIL (modul belum ada).
+- [x] **Step 3:** Implementasikan `packet.py`, `clock.py`, `marker.py`. `PtsClock` menyimpan 300 frame terakhir, mencocokkan PTS dengan toleransi 5 ms, dan mengosongkan isinya jika PTS mundur lebih dari 1 detik.
+- [x] **Step 4:** Jalankan tes lagi. Expected: PASS.
+- [x] **Step 5:** Tulis `run_marker.py`: `rtspsrc add-reference-timestamp-meta=true protocols=tcp ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! RGB ! appsink`. Probe setelah depay membaca `buffer.get_reference_timestamp_meta(Gst.Caps("timestamp/x-ntp"))` dan mengisi `PtsClock`. Frame dengan waktu `None` tidak dikirim. Jika pipeline error atau 5 detik tanpa frame, pipeline dibuat ulang.
+- [x] **Step 6:** Tulis `publish.py`: mengirim ke `ws://backend:8000/ws/ingest?token=$INGEST_TOKEN`, menyambung ulang setelah 1 detik, dan membuang paket lama jika antrean lebih dari 30.
+- [x] **Step 7:** Jalankan engine dengan `LOG_PACKETS=1`. Expected: sekitar 15 paket per detik dan `t_ms` berselisih kurang dari 2 detik dari jam container MediaMTX. Mulai ulang `publisher`. Expected: paket kembali dalam 10 detik.
+- [x] **Step 8:** Commit `feat: mesin analitik laptop dengan waktu frame`.
 
 ### Task 3: Backend penerus kotak
 
@@ -130,15 +132,15 @@ def test_no_square():
 - Consumes: JSON `BoxPacket` dari Task 2.
 - Produces: `WS /ws/ingest?token=`, `WS /ws/boxes/{camera}`, `GET /api/health` → `{"status":"ok"}`.
 
-- [ ] **Step 1:** Tulis tes dengan `TestClient`:
+- [x] **Step 1:** Tulis tes dengan `TestClient`:
   - `test_viewer_gets_only_its_camera`: penonton `a` menerima paket `a` dan tidak menerima paket `b`.
   - `test_wrong_token_rejected`: ditutup dengan kode 1008.
   - `test_bad_packet_ignored`: JSON rusak tidak memutus koneksi, dan paket sah berikutnya tetap diteruskan.
   - `test_slow_viewer_drops_oldest`: antrean berkapasitas 30 yang diberi 40 paket berisi paket ke-11 sampai ke-40.
-- [ ] **Step 2:** `docker compose run --rm backend pytest`. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan `Relay` dengan `subscribe(camera) -> asyncio.Queue[str]`, `unsubscribe(camera, queue)`, `publish(camera, message)`, lalu endpoint-nya. Paket divalidasi dengan Pydantic.
-- [ ] **Step 4:** Jalankan tes. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: teruskan kotak deteksi ke browser`.
+- [x] **Step 2:** `docker compose run --rm backend pytest`. Expected: FAIL.
+- [x] **Step 3:** Implementasikan `Relay` dengan `subscribe(camera) -> asyncio.Queue[str]`, `unsubscribe(camera, queue)`, `publish(camera, message)`, lalu endpoint-nya. Paket divalidasi dengan Pydantic.
+- [x] **Step 4:** Jalankan tes. Expected: PASS.
+- [x] **Step 5:** Commit `feat: teruskan kotak deteksi ke browser`.
 
 ### Task 4: Kotak yang sinkron di browser
 
@@ -154,7 +156,7 @@ def test_no_square():
   - `class BoxBuffer { push(p: BoxPacket): void; at(tMs: number, toleranceMs = 150): BoxPacket | null; newest(): BoxPacket | null }`
   - `window.__ivsDebug: {mode: 'capture' | 'fixed', box: Box | null}`, diisi tiap frame, hanya di mode pengembangan
 
-- [ ] **Step 1: Tulis tes yang gagal**
+- [x] **Step 1: Tulis tes yang gagal**
 
 ```ts
 test('waktu NTP dan Unix sama-sama diterima', () => {
@@ -178,14 +180,14 @@ test('paket kosong menghapus kotak', () => {
 })
 ```
 
-- [ ] **Step 2:** `npx vitest run`. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan `sync.ts`. RTP video berjalan 90 kHz. `BoxBuffer` menyimpan 10 detik terakhir dan mengurutkan berdasarkan `t_ms`.
-- [ ] **Step 4:** `npx vitest run`. Expected: PASS.
-- [ ] **Step 5:** Di `whep.ts`, sebelum membuat offer, aktifkan ekstensi `http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time` lewat `setHeaderExtensionsToNegotiate` jika tersedia. Set `receiver.jitterBufferTarget = 400` supaya kotak sempat tiba sebelum frame-nya tampil.
-- [ ] **Step 6:** Di `LivePlayer`, gambar kotak pada canvas di dalam `requestVideoFrameCallback`. Acuan waktu dari `getSynchronizationSources()` (`rtpTimestamp`, `captureTimestamp`), dan waktu frame dari `metadata.rtpTimestamp`.
-- [ ] **Step 7:** Jika `captureTimestamp` tidak tersedia setelah 5 detik, beralih ke mode `fixed`: gambar paket pada `newest().t_ms - jeda`, dengan pengatur jeda 0–2000 ms yang tersimpan per kamera di `localStorage`. Tampilkan "Sinkronisasi perkiraan: atur jeda jika kotak tidak pas".
-- [ ] **Step 8:** Tes Playwright: hapus `RTCRtpReceiver.prototype.getSynchronizationSources` lewat `addInitScript`. Expected: pesan "Sinkronisasi perkiraan" muncul dan video tetap berjalan.
-- [ ] **Step 9:** Commit `feat: gambar kotak sesuai waktu frame`.
+- [x] **Step 2:** `npx vitest run`. Expected: FAIL.
+- [x] **Step 3:** Implementasikan `sync.ts`. RTP video berjalan 90 kHz. `BoxBuffer` menyimpan 10 detik terakhir dan mengurutkan berdasarkan `t_ms`.
+- [x] **Step 4:** `npx vitest run`. Expected: PASS.
+- [x] **Step 5:** Di `whep.ts`, sebelum membuat offer, aktifkan ekstensi `http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time` lewat `setHeaderExtensionsToNegotiate` jika tersedia. Set `receiver.jitterBufferTarget = 400` supaya kotak sempat tiba sebelum frame-nya tampil.
+- [x] **Step 6:** Di `LivePlayer`, gambar kotak pada canvas di dalam `requestVideoFrameCallback`. Acuan waktu dari `getSynchronizationSources()` (`rtpTimestamp`, `captureTimestamp`), dan waktu frame dari `metadata.rtpTimestamp`.
+- [x] **Step 7:** Jika `captureTimestamp` tidak tersedia setelah 5 detik, beralih ke mode `fixed`: gambar paket pada `newest().t_ms - jeda`, dengan pengatur jeda 0–2000 ms yang tersimpan per kamera di `localStorage`. Tampilkan "Sinkronisasi perkiraan: atur jeda jika kotak tidak pas".
+- [x] **Step 8:** Tes Playwright: hapus `RTCRtpReceiver.prototype.getSynchronizationSources` lewat `addInitScript`. Expected: pesan "Sinkronisasi perkiraan" muncul dan video tetap berjalan.
+- [x] **Step 9:** Commit `feat: gambar kotak sesuai waktu frame`.
 
 ### Task 5: Ukur selisih secara otomatis
 
@@ -195,11 +197,11 @@ test('paket kosong menghapus kotak', () => {
 **Interfaces:**
 - Consumes: `window.__ivsDebug`, aliran `marker`.
 
-- [ ] **Step 1:** Tulis pengukur: selama 60 detik, pada tiap frame, baca posisi kotak merah asli dari piksel video, bandingkan dengan `__ivsDebug.box`, lalu hitung `selisih_ms = |x_asli - x_kotak| / 200 * 1000`. Abaikan frame saat kotak merah berada kurang dari 100 piksel dari tepi lintasan. Frame tanpa kotak dihitung terpisah.
-- [ ] **Step 2:** `npx playwright test measure-sync`. Expected: lebih dari 600 sampel, p90 ≤ 300 ms, frame tanpa kotak kurang dari 5%.
-- [ ] **Step 3:** Pastikan pengukurnya benar: tambahkan 500 ms ke `t_ms` di engine lewat `DEBUG_OFFSET_MS=500`. Expected: pengukuran gagal.
-- [ ] **Step 4:** Ulangi dengan mode `fixed`, lalu catat median, p90, dan p95 kedua mode di `docs/hasil/fase-1-sinkronisasi.md`.
-- [ ] **Step 5:** Commit `test: ukur selisih kotak dan video`.
+- [x] **Step 1:** Tulis pengukur: selama 60 detik, pada tiap frame, baca posisi kotak merah asli dari piksel video, bandingkan dengan `__ivsDebug.box`, lalu hitung `selisih_ms = |x_asli - x_kotak| / 200 * 1000`. Abaikan frame saat kotak merah berada kurang dari 100 piksel dari tepi lintasan. Frame tanpa kotak dihitung terpisah.
+- [x] **Step 2:** `npx playwright test measure-sync`. Expected: lebih dari 600 sampel, p90 ≤ 300 ms, frame tanpa kotak kurang dari 5%.
+- [x] **Step 3:** Pastikan pengukurnya benar: tambahkan 500 ms ke `t_ms` di engine lewat `DEBUG_OFFSET_MS=500`. Expected: pengukuran gagal.
+- [x] **Step 4:** Ulangi dengan mode `fixed`, lalu catat median, p90, dan p95 kedua mode di `docs/hasil/fase-1-sinkronisasi.md`.
+- [x] **Step 5:** Commit `test: ukur selisih kotak dan video`.
 
 ### Task 6: DeepStream di PC lab
 

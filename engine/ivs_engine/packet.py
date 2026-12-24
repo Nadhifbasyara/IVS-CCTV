@@ -19,6 +19,7 @@ class Box:
 class BoxPacket:
     camera: str
     t_ms: int
+    rtp: int
     boxes: tuple[Box, ...]
 
     def to_json(self) -> str:

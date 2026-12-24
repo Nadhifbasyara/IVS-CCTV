@@ -1,13 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
+import { connectBoxes } from './boxes'
+import { startOverlay } from './overlay'
+import { BoxBuffer } from './sync'
 import { connectWhep, whepUrl } from './whep'
 
 const RECONNECT_MS = 3000
+const DEFAULT_DELAY_MS = 400
 
 type Status = 'connecting' | 'live' | 'offline'
 
+const delayKey = (camera: string) => `ivs.delayMs.${camera}`
+
+function savedDelay(camera: string): number {
+  const saved = localStorage.getItem(delayKey(camera))
+  return saved === null ? DEFAULT_DELAY_MS : Number(saved)
+}
+
+/** Pasang `key={camera}` supaya pengaturan kamera lain tidak terbawa. */
 export function LivePlayer({ camera }: { camera: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<Status>('connecting')
+  const [approximate, setApproximate] = useState(false)
+  const [delayMs, setDelayMs] = useState(() => savedDelay(camera))
+  const delayRef = useRef(delayMs)
 
   useEffect(() => {
     const video = videoRef.current!
@@ -49,10 +65,35 @@ export function LivePlayer({ camera }: { camera: string }) {
     }
   }, [camera])
 
+  // Kotak hanya digambar selama video berjalan, supaya tidak tertinggal saat kamera putus.
+  useEffect(() => {
+    if (status !== 'live') return
+    const buffer = new BoxBuffer()
+    const disconnect = connectBoxes(camera, (packet) => buffer.push(packet))
+    const stopOverlay = startOverlay({
+      video: videoRef.current!,
+      canvas: canvasRef.current!,
+      buffer,
+      delayMs: () => delayRef.current,
+      onFixedMode: () => setApproximate(true),
+    })
+    return () => {
+      disconnect()
+      stopOverlay()
+    }
+  }, [camera, status])
+
+  const changeDelay = (value: number) => {
+    delayRef.current = value
+    setDelayMs(value)
+    localStorage.setItem(delayKey(camera), String(value))
+  }
+
   return (
     <figure className="live-player">
       <div className="live-stage">
         <video ref={videoRef} autoPlay muted playsInline />
+        <canvas ref={canvasRef} />
         {status !== 'live' && (
           <p className="live-notice" role="status">
             {status === 'connecting' ? 'Menghubungkan ke kamera…' : 'Video tidak bisa dibuka. Mencoba lagi…'}
@@ -60,6 +101,20 @@ export function LivePlayer({ camera }: { camera: string }) {
         )}
       </div>
       <figcaption>Kamera {camera}</figcaption>
+      {approximate && (
+        <label className="live-delay">
+          Sinkronisasi perkiraan: atur jeda jika kotak tidak pas
+          <input
+            type="range"
+            min={0}
+            max={2000}
+            step={50}
+            value={delayMs}
+            onChange={(event) => changeDelay(Number(event.target.value))}
+          />
+          {delayMs} ms
+        </label>
+      )}
     </figure>
   )
 }

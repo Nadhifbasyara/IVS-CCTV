@@ -5,7 +5,9 @@ class FakePeer extends EventTarget {
   iceGatheringState = 'complete'
   localDescription = { sdp: 'offer' }
   closed = false
-  addTransceiver() {}
+  addTransceiver() {
+    return { receiver: {} }
+  }
   async createOffer() {
     return {}
   }

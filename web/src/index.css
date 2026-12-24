@@ -44,3 +44,10 @@ main {
 .live-player figcaption {
   padding: 8px 0;
 }
+
+.live-delay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

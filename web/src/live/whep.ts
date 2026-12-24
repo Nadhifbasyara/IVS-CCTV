@@ -4,6 +4,9 @@ export const whepUrl = (camera: string) => `${MEDIAMTX_URL}/${encodeURIComponent
 
 const ICE_GATHERING_LIMIT_MS = 1000
 
+// Video ditahan sebentar supaya kotak sempat tiba sebelum frame-nya tampil.
+const VIDEO_BUFFER_MS = 400
+
 function iceGathered(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve()
   return new Promise((resolve) => {
@@ -27,7 +30,8 @@ export async function connectWhep(
 ): Promise<RTCPeerConnection> {
   const pc = new RTCPeerConnection()
   try {
-    pc.addTransceiver('video', { direction: 'recvonly' })
+    const { receiver } = pc.addTransceiver('video', { direction: 'recvonly' })
+    if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = VIDEO_BUFFER_MS
     pc.addEventListener('track', (event) => {
       if (signal?.aborted) return
       video.srcObject = event.streams[0] ?? new MediaStream([event.track])
