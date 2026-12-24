@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { openCamera } from './accounts'
 
-for (const camera of ['marker', 'resto1']) {
+for (const camera of ['Kamera Uji', 'Area Makan']) {
   test(`video ${camera} berjalan`, async ({ page }) => {
-    await page.goto(`/?camera=${camera}`)
+    await openCamera(page, camera)
     const video = page.locator('video')
     const read = (key: 'videoWidth' | 'currentTime') =>
       video.evaluate((v: HTMLVideoElement, k) => v[k], key)

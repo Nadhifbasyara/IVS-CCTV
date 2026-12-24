@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openCamera } from './accounts'
+import { compose } from './docker'
 import { hideRtpTimestamp } from './helpers'
 
 // Aliran `marker`: kotak merah bergerak 200 piksel per detik dari x=0 sampai x=1180.
@@ -68,20 +70,24 @@ function summarize(mode: string, samples: Sample[]) {
 
 test.describe.configure({ timeout: (SECONDS + 60) * 1000 })
 
-test('selisih mode exact paling banyak 300 ms', async ({ page }) => {
-  await page.goto('/?camera=marker')
-  await page.waitForFunction(() => (window as any).__ivsDebug?.box != null, null, { timeout: 15_000 })
-  expect(await page.evaluate(() => (window as any).__ivsDebug.mode)).toBe('exact')
-  const result = summarize('exact', await collect(page))
-  expect(result.sampel).toBeGreaterThan(SECONDS * 10)
-  expect(result.tanpaKotakPersen).toBeLessThan(5)
-  expect(result.p90).toBeLessThanOrEqual(300)
-})
+// Kotak yang diukur harus hasil mencari kotak merah, bukan orang buatan.
+test.beforeAll(() => void compose(['up', '-d', '--no-deps', 'engine'], { ENGINE_MODE: 'marker' }))
+test.afterAll(() => void compose(['up', '-d', '--no-deps', 'engine'], { ENGINE_MODE: 'sample' }))
 
-test('selisih mode fixed dicatat', async ({ page }) => {
-  await page.addInitScript(hideRtpTimestamp)
-  await page.goto('/?camera=marker')
-  await expect(page.getByText('Sinkronisasi perkiraan')).toBeVisible({ timeout: 20_000 })
-  const result = summarize('fixed', await collect(page))
-  expect(result.sampel).toBeGreaterThan(SECONDS * 10)
+test('selisih kotak dan video paling banyak 300 ms', async ({ browser }) => {
+  const open = async () => (await browser.newContext()).newPage()
+  const [exactPage, fixedPage] = await Promise.all([open(), open()])
+  await fixedPage.addInitScript(hideRtpTimestamp)
+  await Promise.all([openCamera(exactPage, 'Kamera Uji'), openCamera(fixedPage, 'Kamera Uji')])
+  await exactPage.waitForFunction(() => (window as any).__ivsDebug?.box != null, null, { timeout: 30_000 })
+  expect(await exactPage.evaluate(() => (window as any).__ivsDebug.mode)).toBe('exact')
+  await expect(fixedPage.getByText('Sinkronisasi perkiraan')).toBeVisible({ timeout: 20_000 })
+
+  const [exactSamples, fixedSamples] = await Promise.all([collect(exactPage), collect(fixedPage)])
+  const exact = summarize('exact', exactSamples)
+  const fixed = summarize('fixed', fixedSamples)
+  expect(exact.sampel).toBeGreaterThan(SECONDS * 10)
+  expect(exact.tanpaKotakPersen).toBeLessThan(5)
+  expect(exact.p90).toBeLessThanOrEqual(300)
+  expect(fixed.sampel).toBeGreaterThan(SECONDS * 10)
 })

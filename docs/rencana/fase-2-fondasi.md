@@ -83,16 +83,16 @@ Rancangan belum mengatur hal-hal ini. Nilai di bawah dipakai kecuali kamu mengub
   - `Camera(id, store_id, name, rtsp_url, enabled, created_at)` dengan `path -> str` bernilai `cam-<id>`
   - Fixture tes: `db` (Session), `client` (TestClient), `make_store`, `make_user`, `make_camera`
 
-- [ ] **Step 1:** Tambah layanan `db` (`postgres:16-alpine`, volume `db_data`, tanpa port ke laptop, `healthcheck` `pg_isready`). `backend` menunggu `service_healthy`. `.env.example` memuat `POSTGRES_PASSWORD`, `INGEST_TOKEN`, `MEDIA_TOKEN`, `PUBLISH_PASSWORD`, `SEED_PASSWORD`.
-- [ ] **Step 2:** Tulis tes. Tes memakai database `ivs_test` di server yang sama, dibuat oleh `conftest.py` dengan migrasi, dan semua tabel dikosongkan sebelum tiap tes:
+- [x] **Step 1:** Tambah layanan `db` (`postgres:16-alpine`, volume `db_data`, tanpa port ke laptop, `healthcheck` `pg_isready`). `backend` menunggu `service_healthy`. `.env.example` memuat `POSTGRES_PASSWORD`, `INGEST_TOKEN`, `MEDIA_TOKEN`, `PUBLISH_PASSWORD`, `SEED_PASSWORD`.
+- [x] **Step 2:** Tulis tes. Tes memakai database `ivs_test` di server yang sama, dibuat oleh `conftest.py` dengan migrasi, dan semua tabel dikosongkan sebelum tiap tes:
   - `test_username_unique_ignoring_case`: `Budi` dan `budi` ditolak.
   - `test_superadmin_has_no_store` dan `test_admin_needs_store`: dilanggar menghasilkan `IntegrityError` dari `CHECK ((role = 'superadmin') = (store_id IS NULL))`.
   - `test_camera_name_unique_per_store`: nama sama ditolak di satu toko, diterima di dua toko.
   - `test_models_match_migrations`: `alembic.autogenerate.compare_metadata` menghasilkan daftar kosong.
-- [ ] **Step 3:** `docker compose run --rm backend python -m pytest`. Expected: FAIL (modul belum ada).
-- [ ] **Step 4:** Implementasikan model dan migrasi pertama. Semua waktu `timestamptz`, `timezone` default `Asia/Jakarta`, `username` disimpan huruf kecil.
-- [ ] **Step 5:** Perintah container menjadi `alembic upgrade head` lalu `uvicorn`. Jalankan tes. Expected: PASS.
-- [ ] **Step 6:** Commit `feat: database toko, pengguna, dan kamera`.
+- [x] **Step 3:** `docker compose run --rm backend python -m pytest`. Expected: FAIL (modul belum ada).
+- [x] **Step 4:** Implementasikan model dan migrasi pertama. Semua waktu `timestamptz`, `timezone` default `Asia/Jakarta`, `username` disimpan huruf kecil.
+- [x] **Step 5:** Perintah container menjadi `alembic upgrade head` lalu `uvicorn`. Jalankan tes. Expected: PASS.
+- [x] **Step 6:** Commit `feat: database toko, pengguna, dan kamera`.
 
 ### Task 2: Login dan aturan peran
 
@@ -111,7 +111,7 @@ Rancangan belum mengatur hal-hal ini. Nilai di bawah dipakai kecuali kamu mengub
   - `python -m app.cli create-superadmin <username> <nama>`, sandi diminta lewat `getpass`; username yang sudah ada diganti sandinya
   - Cookie `ivs_session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 hari, `Secure` jika `COOKIE_SECURE=1`
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
 
 ```python
 @pytest.mark.parametrize("role, own, manage, expected", [
@@ -129,10 +129,10 @@ def test_store_access_matrix(db, make_store, make_user, role, own, manage, expec
   - `test_change_password_ends_other_sessions`: sesi yang dipakai tetap hidup.
   - `test_database_stores_no_raw_token`
   - `test_validation_error_hides_input`: kata sandi yang dikirim tidak muncul di jawaban 422.
-- [ ] **Step 2:** Jalankan. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan. Untuk username yang tidak ada, `verify_password` tetap dijalankan terhadap hash tiruan supaya lama jawabannya sama.
-- [ ] **Step 4:** Jalankan. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: login dan tiga peran`.
+- [x] **Step 2:** Jalankan. Expected: FAIL.
+- [x] **Step 3:** Implementasikan. Untuk username yang tidak ada, `verify_password` tetap dijalankan terhadap hash tiruan supaya lama jawabannya sama.
+- [x] **Step 4:** Jalankan. Expected: PASS.
+- [x] **Step 5:** Commit `feat: login dan tiga peran`.
 
 ### Task 3: Toko dan pengguna
 
@@ -145,7 +145,7 @@ def test_store_access_matrix(db, make_store, make_user, role, own, manage, expec
   - `GET /api/stores` (sesuai hak), `POST /api/stores`, `PATCH /api/stores/{id}` → `StoreOut {id, name, address, opens_at, closes_at, timezone, active}`
   - `GET /api/stores/{id}/users`, `POST /api/stores/{id}/users {name, username, password, role}`, `PATCH /api/users/{id} {name?, active?}`, `POST /api/users/{id}/password {new}` → `UserOut {id, name, username, role, active}`
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
   - `test_only_superadmin_creates_or_edits_store`: admin dan pegawai 403.
   - `test_store_list_is_scoped`: superadmin melihat 2 toko, admin dan pegawai 1.
   - `test_admin_creates_employee_only`: `role=employee` 201, `role=admin` 403, `role=superadmin` 422.
@@ -155,10 +155,10 @@ def test_store_access_matrix(db, make_store, make_user, role, own, manage, expec
   - `test_password_reset_ends_all_sessions_of_that_user`
   - `test_duplicate_username_message`: 409 "Username sudah dipakai".
   - `test_unknown_timezone_rejected`: 422.
-- [ ] **Step 2:** Jalankan. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan kedua router.
-- [ ] **Step 4:** Jalankan. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: kelola toko dan pengguna`.
+- [x] **Step 2:** Jalankan. Expected: FAIL.
+- [x] **Step 3:** Implementasikan kedua router.
+- [x] **Step 4:** Jalankan. Expected: PASS.
+- [x] **Step 5:** Commit `feat: kelola toko dan pengguna`.
 
 ### Task 4: Kamera dan pendaftaran ke MediaMTX
 
@@ -174,7 +174,7 @@ def test_store_access_matrix(db, make_store, make_user, role, own, manage, expec
   - `plan_changes(wanted: dict[str, str], actual: dict[str, str]) -> tuple[dict[str, str], set[str]]` (yang dipasang, yang dihapus)
   - `reconcile(db, media)`, dijalankan setelah kamera berubah dan setiap 10 detik
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
 
 ```python
 def test_plan_changes_touches_only_cam_paths():
@@ -190,11 +190,11 @@ def test_plan_changes_touches_only_cam_paths():
   - `test_employee_cannot_edit_camera` 403, `test_other_store_camera_is_404`
   - `test_disabled_camera_or_store_not_wanted`: `reconcile` menghapus path-nya.
   - `test_camera_saved_when_media_server_down`: 201 dengan `status: "unknown"`.
-- [ ] **Step 2:** Jalankan. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan dengan Control API `/v3/config/paths/{list,add,replace,delete}` dan `/v3/paths/list`. Path dibuat dengan `source=<rtsp_url>`, `rtspTransport=tcp`, `sourceOnDemand=false`. `useAbsoluteTimestamp` tetap `false` dari `pathDefaults`.
-- [ ] **Step 4:** Jalankan. Expected: PASS.
-- [ ] **Step 5:** Uji dengan MediaMTX asli: tambah kamera `rtsp://mediamtx:8554/test/marker`, tunggu `online`, lalu `docker compose restart mediamtx`. Expected: `online` lagi dalam 15 detik.
-- [ ] **Step 6:** Commit `feat: kelola kamera dan daftarkan ke MediaMTX`.
+- [x] **Step 2:** Jalankan. Expected: FAIL.
+- [x] **Step 3:** Implementasikan dengan Control API `/v3/config/paths/{list,add,replace,delete}` dan `/v3/paths/list`. Path dibuat dengan `source=<rtsp_url>`, `rtspTransport=tcp`, `sourceOnDemand=false`. `useAbsoluteTimestamp` tetap `false` dari `pathDefaults`.
+- [x] **Step 4:** Jalankan. Expected: PASS.
+- [x] **Step 5:** Uji dengan MediaMTX asli: tambah kamera `rtsp://mediamtx:8554/test/marker`, tunggu `online`, lalu `docker compose restart mediamtx`. Expected: `online` lagi dalam 15 detik.
+- [x] **Step 6:** Commit `feat: kelola kamera dan daftarkan ke MediaMTX`.
 
 ### Task 5: Izin video dan kotak
 
@@ -220,18 +220,18 @@ Aturan `/internal/media/auth`, selain ini dijawab 401:
 | `backend` | sandi `MEDIA_TOKEN` | `api` |
 | `publisher` | sandi `PUBLISH_PASSWORD` | `publish` dan `read` `test/*` |
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
   - `test_media_auth_table`: satu kasus boleh dan satu kasus ditolak untuk tiap baris tabel, ditambah tiket kamera A untuk path kamera B, tiket kedaluwarsa, dan `read` RTSP `cam-*` sebagai `publisher`.
   - `test_live_ticket_other_store_is_404`, `test_boxes_socket_other_store_closed_1008`, `test_boxes_socket_without_login_closed_1008`
   - `test_deactivated_user_is_disconnected`: `kick` dipanggil dengan ID media-nya dan WebSocket ditutup.
   - `test_logout_disconnects_only_that_session`
   - `test_disabled_camera_gives_no_ticket`: 409 "Kamera sedang dinonaktifkan".
   - `test_internal_endpoints_need_token`: 401.
-- [ ] **Step 2:** Jalankan. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan. `disconnect` dipanggil dari semua tempat yang memakai `end_sessions`, dan dari penonaktifan atau penghapusan kamera.
-- [ ] **Step 4:** Jalankan. Expected: PASS.
-- [ ] **Step 5:** Uji dengan layanan asli. WHEP tanpa token: 401. Kamera dengan alamat `rtsp://mediamtx:8554/cam-1`: tetap `offline`. Tiket sah: 201.
-- [ ] **Step 6:** Commit `feat: izin video dan kotak per toko`.
+- [x] **Step 2:** Jalankan. Expected: FAIL.
+- [x] **Step 3:** Implementasikan. `disconnect` dipanggil dari semua tempat yang memakai `end_sessions`, dan dari penonaktifan atau penghapusan kamera.
+- [x] **Step 4:** Jalankan. Expected: PASS.
+- [x] **Step 5:** Uji dengan layanan asli. WHEP tanpa token: 401. Kamera dengan alamat `rtsp://mediamtx:8554/cam-1`: tetap `offline`. Tiket sah: 201.
+- [x] **Step 6:** Commit `feat: izin video dan kotak per toko`.
 
 ### Task 6: Mode data contoh
 
@@ -250,18 +250,18 @@ Aturan `/internal/media/auth`, selain ini dijawab 401:
   - `GET /api/status` → `{"analytics": "live" | "sample" | "stopped"}`. `stopped` jika 10 detik tanpa paket, `marker` dihitung `sample`
   - `python -m app.cli seed-sample`: Toko A dan Toko B, akun `super`, `admin-a`, `pegawai-a`, `admin-b` dengan `SEED_PASSWORD`, kamera "Kamera Uji" (`test/marker`) dan "Area Makan" (`test/resto1`) di Toko A, "Kasir" (`test/resto1`) di Toko B. Aman dijalankan berulang
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
   - `test_sample_boxes_stay_inside_frame`: untuk 60 detik, `0 ≤ x`, `x + w ≤ 1`, begitu juga `y`.
   - `test_sample_people_move_smoothly`: orang yang sama berpindah paling banyak 0,02 dalam 67 ms.
   - `test_sample_person_leaves`: `track_id` 3 tidak ada selama 10 dari setiap 40 detik.
   - `test_changes_starts_and_stops`
   - `test_status_stopped_after_10_seconds`, `test_status_sample_and_live`
   - `test_seed_twice_makes_no_duplicates`
-- [ ] **Step 2:** Jalankan tes engine dan backend. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan. `pipeline.py` berisi `CameraPipeline` dari `run_marker.py` dengan pilihan tanpa decode, yaitu `appsink` langsung setelah `h264parse`. Satu kamera putus tidak menghentikan kamera lain.
-- [ ] **Step 4:** Jalankan. Expected: PASS.
-- [ ] **Step 5:** Jalankan dengan data awal. Expected: log engine menunjukkan 3 kamera terbuka, sekitar 15 paket per detik per kamera. Kamera baru lewat API ikut berjalan dalam 15 detik tanpa restart.
-- [ ] **Step 6:** Commit `feat: mode data contoh untuk banyak kamera`.
+- [x] **Step 2:** Jalankan tes engine dan backend. Expected: FAIL.
+- [x] **Step 3:** Implementasikan. `pipeline.py` berisi `CameraPipeline` dari `run_marker.py` dengan pilihan tanpa decode, yaitu `appsink` langsung setelah `h264parse`. Satu kamera putus tidak menghentikan kamera lain.
+- [x] **Step 4:** Jalankan. Expected: PASS.
+- [x] **Step 5:** Jalankan dengan data awal. Expected: log engine menunjukkan 3 kamera terbuka, sekitar 15 paket per detik per kamera. Kamera baru lewat API ikut berjalan dalam 15 detik tanpa restart.
+- [x] **Step 6:** Commit `feat: mode data contoh untuk banyak kamera`.
 
 ### Task 7: Website: login, kerangka, dan Live
 
@@ -278,17 +278,17 @@ Aturan `/internal/media/auth`, selain ini dijawab 401:
   - `loginAs(page, 'super' | 'admin-a' | 'pegawai-a' | 'admin-b')` untuk tes, sandinya dari `.env`
   - Rute: `/login`, `/live/:cameraId?`, `/akun`. Rute `/` menuju `/live`
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
   - Vitest: `ApiError` memuat `detail` dari server, jaringan putus menjadi "Tidak bisa terhubung ke server", dan 401 memanggil `onSessionExpired`.
   - `login.spec.ts`: sandi salah menampilkan pesan server; `pegawai-a` masuk dan melihat video "Kamera Uji" beserta kotaknya; membuka `/live` tanpa login menuju `/login`, lalu kembali ke halaman semula setelah masuk.
   - `login.spec.ts`: cookie dihapus saat halaman terbuka, lalu kamera lain dipilih. Expected: `/login` dengan "Sesi habis, silakan masuk lagi".
   - `login.spec.ts` ukuran layar 390×844: tidak ada geseran ke samping, dan menu bisa dibuka.
   - `account.spec.ts`: ganti sandi pada akun yang dibuat tes itu sendiri, lalu masuk dengan sandi baru.
-- [ ] **Step 2:** Jalankan. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan. Kerangka memuat menu sesuai peran, pemilih toko (superadmin saja), nama pengguna, dan tombol keluar. Menu hanya memuat halaman yang sudah ada. Live menampilkan satu kamera dengan daftar kamera di sampingnya; grid dikerjakan di Fase 3.
-- [ ] **Step 4:** Tampilkan label tetap "Data contoh" jika `analytics` bernilai `sample`, dan "Analitik berhenti" jika `stopped`, di semua halaman. Diperbarui tiap 10 detik.
-- [ ] **Step 5:** Jalankan. Expected: PASS.
-- [ ] **Step 6:** Commit `feat: login dan halaman Live`.
+- [x] **Step 2:** Jalankan. Expected: FAIL.
+- [x] **Step 3:** Implementasikan. Kerangka memuat menu sesuai peran, pemilih toko (superadmin saja), nama pengguna, dan tombol keluar. Menu hanya memuat halaman yang sudah ada. Live menampilkan satu kamera dengan daftar kamera di sampingnya; grid dikerjakan di Fase 3.
+- [x] **Step 4:** Tampilkan label tetap "Data contoh" jika `analytics` bernilai `sample`, dan "Analitik berhenti" jika `stopped`, di semua halaman. Diperbarui tiap 10 detik.
+- [x] **Step 5:** Jalankan. Expected: PASS.
+- [x] **Step 6:** Commit `feat: login dan halaman Live`.
 
 ### Task 8: Website: pengaturan dan semua toko
 
@@ -300,17 +300,17 @@ Aturan `/internal/media/auth`, selain ini dijawab 401:
 - Consumes: endpoint Task 3 dan 4, `api`, `useSession`.
 - Produces: rute `/pengaturan/kamera`, `/pengaturan/pengguna` (superadmin dan admin), `/toko` (superadmin).
 
-- [ ] **Step 1:** Tulis tes `settings.spec.ts`. Setiap tes membuat data dengan nama unik:
+- [x] **Step 1:** Tulis tes `settings.spec.ts`. Setiap tes membuat data dengan nama unik:
   - Admin menambah kamera `rtsp://publisher:<sandi>@mediamtx:8554/test/marker`, statusnya menjadi "Tersambung", lalu videonya tampil di Live.
   - Formulir ubah kamera menampilkan kolom alamat kosong dengan "Kosongkan jika tidak diganti". Mengganti nama saja tidak memutus kamera.
   - Hapus kamera meminta konfirmasi yang menyebut nama kameranya.
   - Admin menambah pegawai, pegawai itu bisa masuk, lalu dinonaktifkan dan tidak bisa masuk lagi.
   - Superadmin menambah toko beserta adminnya, dan admin baru hanya melihat toko itu.
   - `pegawai-a` tidak melihat menu Pengaturan, dan membuka `/pengaturan/kamera` langsung menampilkan "Halaman ini tidak tersedia untuk akun Anda".
-- [ ] **Step 2:** Jalankan. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan. Status kamera ditulis "Tersambung", "Terputus", atau "Belum diketahui". Tiap daftar kosong memuat satu kalimat dan tombol tambah.
-- [ ] **Step 4:** Jalankan. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: halaman pengaturan dan semua toko`.
+- [x] **Step 2:** Jalankan. Expected: FAIL.
+- [x] **Step 3:** Implementasikan. Status kamera ditulis "Tersambung", "Terputus", atau "Belum diketahui". Tiap daftar kosong memuat satu kalimat dan tombol tambah.
+- [x] **Step 4:** Jalankan. Expected: PASS.
+- [x] **Step 5:** Commit `feat: halaman pengaturan dan semua toko`.
 
 ### Task 9: Uji hak akses menyeluruh
 
@@ -321,14 +321,14 @@ Aturan `/internal/media/auth`, selain ini dijawab 401:
 **Interfaces:**
 - Consumes: semua endpoint, `loginAs`.
 
-- [ ] **Step 1:** Tulis `test_every_api_route_is_guarded` di backend: setiap rute `/api` selain `/api/login` dan `/api/health` dijawab 401 tanpa login. Daftar rute dibaca dari aplikasi, supaya rute baru di fase berikutnya ikut teruji.
-- [ ] **Step 2:** Tulis `access.spec.ts` dengan layanan asli:
+- [x] **Step 1:** Tulis `test_every_api_route_is_guarded` di backend: setiap rute `/api` selain `/api/login` dan `/api/health` dijawab 401 tanpa login. Daftar rute dibaca dari aplikasi, supaya rute baru di fase berikutnya ikut teruji.
+- [x] **Step 2:** Tulis `access.spec.ts` dengan layanan asli:
   - `admin-b` meminta kamera, pengguna, tiket video, dan kotak milik Toko A lewat API: semuanya ditolak.
   - `pegawai-a` mencoba setiap endpoint perubahan di tokonya: 403.
   - Pegawai yang sedang menonton dinonaktifkan: video dan kotak berhenti dalam 5 detik.
-- [ ] **Step 3:** Jalankan semua tes. Untuk `sync`, `reconnect`, dan `measure-sync`, engine dijalankan dengan `ENGINE_MODE=marker`. Expected: PASS, p90 mode `exact` tetap ≤ 300 ms.
-- [ ] **Step 4:** Tulis tabel hasil uji hak akses di `docs/hasil/fase-2-hak-akses.md` untuk bab 4, dan cara menjalankan (data awal, akun contoh, superadmin pertama) di `README.md`.
-- [ ] **Step 5:** Commit `test: hak akses tiga peran`.
+- [x] **Step 3:** Jalankan semua tes. Untuk `sync`, `reconnect`, dan `measure-sync`, engine dijalankan dengan `ENGINE_MODE=marker`. Expected: PASS, p90 mode `exact` tetap ≤ 300 ms.
+- [x] **Step 4:** Tulis tabel hasil uji hak akses di `docs/hasil/fase-2-hak-akses.md` untuk bab 4, dan cara menjalankan (data awal, akun contoh, superadmin pertama) di `README.md`.
+- [x] **Step 5:** Commit `test: hak akses tiga peran`.
 
 ## Di luar fase ini
 

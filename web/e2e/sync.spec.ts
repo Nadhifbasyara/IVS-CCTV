@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { openCamera } from './accounts'
 import { hideRtpTimestamp } from './helpers'
 
 const boxShown = () => (window as any).__ivsDebug?.box != null
 
 test('kotak dicocokkan dengan nomor frame', async ({ page }) => {
-  await page.goto('/?camera=marker')
+  await openCamera(page, 'Kamera Uji')
   await page.waitForFunction(boxShown, null, { timeout: 15_000 })
   expect(await page.evaluate(() => (window as any).__ivsDebug.mode)).toBe('exact')
   await expect(page.getByText('Sinkronisasi perkiraan')).toBeHidden()
@@ -12,7 +13,7 @@ test('kotak dicocokkan dengan nomor frame', async ({ page }) => {
 
 test('browser tanpa nomor frame memakai jeda tetap', async ({ page }) => {
   await page.addInitScript(hideRtpTimestamp)
-  await page.goto('/?camera=marker')
+  await openCamera(page, 'Kamera Uji')
   await expect(page.getByText('Sinkronisasi perkiraan')).toBeVisible({ timeout: 20_000 })
   await page.waitForFunction(boxShown, null, { timeout: 10_000 })
 

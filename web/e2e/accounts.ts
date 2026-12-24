@@ -25,3 +25,10 @@ export async function createEmployee(page: Page, storeId: number, password = 'sa
   expect(response.status()).toBe(201)
   return { id: (await response.json()).id as number, username, password }
 }
+
+/** Masuk lalu membuka satu kamera lewat menu, seperti pengguna. */
+export async function openCamera(page: Page, name: string, username: Account = 'pegawai-a') {
+  await loginAs(page, username)
+  await page.goto('/live')
+  await page.getByRole('link', { name }).click()
+}

@@ -2,13 +2,13 @@
 
 Rancangan: [`docs/rancangan.md`](docs/rancangan.md). Rencana kerja: [`docs/rencana/README.md`](docs/rencana/README.md).
 
-Versi ini belum punya login, jadi hanya boleh dijalankan di komputer sendiri atau jaringan lokal.
+Versi ini belum memakai HTTPS, jadi hanya boleh dijalankan di komputer sendiri atau jaringan lokal.
 
 ## Menjalankan di laptop
 
 Perlu Docker Desktop, Node.js, dan Google Chrome.
 
-1. Salin `.env.example` menjadi `.env`, lalu isi `INGEST_TOKEN` dengan teks acak.
+1. Salin `.env.example` menjadi `.env`, lalu isi setiap baris dengan teks acak yang berbeda.
 2. Siapkan video uji (tidak masuk git):
 
    ```
@@ -16,17 +16,33 @@ Perlu Docker Desktop, Node.js, dan Google Chrome.
    ```
 
 3. Jalankan `docker compose up -d`.
-4. Buka <http://localhost:5173/?camera=marker> atau <http://localhost:5173/?camera=resto1>.
+4. Isi data contoh: `docker compose exec backend python -m app.cli seed-sample`.
+5. Buka <http://localhost:5173>, lalu masuk dengan salah satu akun di bawah. Kata sandinya adalah `SEED_PASSWORD` di `.env`.
+
+| Username | Peran |
+|---|---|
+| `super` | Superadmin |
+| `admin-a` | Admin Toko A |
+| `pegawai-a` | Pegawai Toko A |
+| `admin-b` | Admin Toko B |
+
+Selama label "Data contoh" tampil, kotak di video adalah orang buatan, bukan hasil deteksi.
+
+Tanpa data contoh, buat superadmin pertama dengan perintah berikut. Perintah yang sama mengganti kata sandinya jika lupa.
+
+```
+docker compose exec backend python -m app.cli create-superadmin USERNAME "Nama Lengkap"
+```
 
 ## Menjalankan tes
 
 ```
 docker compose run --rm --no-deps engine python3 -m pytest
-docker compose run --rm --no-deps backend python -m pytest
+docker compose run --rm backend python -m pytest
 cd web
 npm ci
 npm test            # tes unit
-npm run e2e         # tes di Chrome, perlu `docker compose up -d`, sekitar 4 menit
+npm run e2e         # tes di Chrome, perlu data contoh, sekitar 4 menit
 ```
 
-Tes `reconnect` mematikan lalu menyalakan lagi layanan `publisher-marker`.
+Tes di Chrome memakai layanan yang sedang berjalan. `reconnect` mematikan sebentar layanan `publisher-marker`, dan `measure-sync` memulai ulang `engine`, jadi jangan jalankan tesnya secara paralel. Data yang dibuat tes dihapus di akhir.
