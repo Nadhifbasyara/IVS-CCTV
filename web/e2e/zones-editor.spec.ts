@@ -7,14 +7,14 @@ const TABLE: Point[] = [[0.3, 0.4], [0.6, 0.4], [0.6, 0.7], [0.3, 0.7]]
 
 /** Admin baru dengan kamera baru di Toko A. Keduanya, beserta zonanya, dihapus teardown. */
 async function newCamera(page: Page) {
-  const { storeId } = await loginNew(page, 'admin')
+  const { store } = await loginNew(page, 'admin')
   const name = unique('Kamera')
   const rtsp_url = `rtsp://publisher:${fromEnv('PUBLISH_PASSWORD')}@mediamtx:8554/test/marker`
-  const response = await page.request.post(`/api/stores/${storeId}/cameras`, { data: { name, rtsp_url } })
+  const response = await page.request.post(`/api/stores/${store.id}/cameras`, { data: { name, rtsp_url } })
   expect(response.status()).toBe(201)
   const { id } = await response.json()
   const zones = async () => {
-    const all = await (await page.request.get(`/api/stores/${storeId}/zones`)).json()
+    const all = await (await page.request.get(`/api/stores/${store.id}/zones`)).json()
     return all.filter((zone: { camera_id: number }) => zone.camera_id === id)
   }
   return { id: id as number, name, zones }

@@ -9,6 +9,8 @@ Diuji pada 24 Desember 2026 di laptop, dengan backend, database, MediaMTX, dan C
 | Melihat video dan kotak di tokonya | Ya, semua toko | Ya | Ya |
 | Melihat atau mengubah data toko lain | Ya | Tidak | Tidak |
 | Menambah, mengubah, menghapus kamera | Ya, semua toko | Ya | Tidak |
+| Melihat zona (Fase 3) | Ya, semua toko | Ya | Ya |
+| Menggambar, mengubah, menghapus zona (Fase 3) | Ya, semua toko | Ya | Tidak |
 | Menambah dan menonaktifkan pegawai | Ya, semua toko | Ya | Tidak |
 | Menambah admin toko | Ya | Tidak | Tidak |
 | Menambah dan menonaktifkan toko | Ya | Tidak | Tidak |
@@ -32,6 +34,8 @@ Diuji pada 24 Desember 2026 di laptop, dengan backend, database, MediaMTX, dan C
 Data toko lain dijawab 404, bukan 403, supaya orang luar tidak tahu nomor kamera mana yang ada.
 
 Baris "menunjuk ke aliran toko lain" dan "MediaMTX dimulai ulang" diperiksa dengan skrip terpisah, jadi tidak termasuk tes otomatis. Baris "toko dinonaktifkan" dan "pemutusan gagal" diuji di `backend/tests/test_live_access.py` dengan tiruan MediaMTX. Baris lainnya ada di `backend/tests/test_routes_guarded.py` dan `web/e2e/access.spec.ts`.
+
+Uji hak akses untuk zona ada di [hasil Fase 3](fase-3-zona.md).
 
 ## Sinkronisasi setelah ada login
 

@@ -10,7 +10,7 @@ Setiap fase berakhir dengan sesuatu yang bisa dicoba. Rencana rinci suatu fase d
 |---|---|---|---|
 | 1. Percobaan satu kamera | Video live dengan kotak yang pas di browser, dan selisihnya terukur | Laptop (selesai), lalu PC lab (menunggu) | [fase-1](fase-1-percobaan-satu-kamera.md) |
 | 2. Fondasi | Login, toko, tiga peran, pengaturan kamera, mode data contoh | Laptop (selesai) | [fase-2](fase-2-fondasi.md) |
-| 3. Live dan zona | Menggambar zona di browser (grid 9 kamera sudah dibuat di akhir Fase 2) | Laptop | [fase-3](fase-3-live-dan-zona.md) |
+| 3. Live dan zona | Menggambar zona di browser (grid 9 kamera sudah dibuat di akhir Fase 2) | Laptop (selesai) | [fase-3](fase-3-live-dan-zona.md) |
 | 4. Area kerja dan alert | Status terisi/kosong, alert di website dan Telegram | Laptop | Setelah Fase 3 |
 | 5. Analitik pelanggan | YOLO + ByteTrack, format modul v1.1, pengunjung, meja, antrean, heatmap, Ringkasan | Laptop, PC lab | Setelah Fase 4 |
 | 6. Laporan | Ekspor CSV dan PDF | Laptop | Setelah Fase 5 |

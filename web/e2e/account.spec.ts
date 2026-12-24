@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { createEmployee, loginAs } from './accounts'
+import { createEmployee, loginAs, loginNew } from './accounts'
 
 test('ganti kata sandi, keluar, lalu masuk dengan sandi baru', async ({ page }) => {
-  const admin = await loginAs(page, 'admin-a')
+  const admin = await loginNew(page, 'admin')
   const { username, password } = await createEmployee(page, admin.store.id)
   await loginAs(page, username, password)
 

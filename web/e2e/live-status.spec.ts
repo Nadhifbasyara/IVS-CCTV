@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import '../src/live/overlay'
-import { loginAs, openCamera } from './accounts'
+import { loginAs, loginNew, openCamera } from './accounts'
 import { hideRtpTimestamp } from './helpers'
 
 const row = (page: Page, name: string) => page.getByRole('navigation', { name: 'Kamera' }).getByRole('link', { name })
@@ -72,7 +72,7 @@ test('ganti toko langsung membuka kamera toko itu', async ({ page }) => {
 })
 
 test('tautan ke kamera yang tidak ada memberi jalan keluar', async ({ page }) => {
-  await loginAs(page, 'pegawai-a')
+  await loginNew(page, 'employee')
   await page.goto('/live/999999')
   await expect(page.getByText('Kamera ini tidak ada di Toko A.')).toBeVisible()
   await page.getByRole('link', { name: 'Buka Area Makan' }).click()
@@ -80,7 +80,7 @@ test('tautan ke kamera yang tidak ada memberi jalan keluar', async ({ page }) =>
 })
 
 test('grid menampilkan semua kamera, dan susunannya diingat', async ({ page }) => {
-  await loginAs(page, 'pegawai-a')
+  await loginNew(page, 'employee')
   await page.goto('/live')
   await expect(page.locator('.live-stage video')).toHaveCount(2)
   await expect
@@ -104,7 +104,7 @@ test('kamera mati disebut di judul', async ({ page }) => {
     const cameras = await response.json()
     await route.fulfill({ json: cameras.map((c: { name: string }) => (c.name === 'Kamera Uji' ? { ...c, status: 'offline' } : c)) })
   })
-  await loginAs(page, 'pegawai-a')
+  await loginNew(page, 'employee')
   await page.goto('/live')
   await expect(page.getByRole('heading', { name: 'Kamera Uji tidak terpantau' })).toBeInViewport()
   await expect(page).toHaveTitle('(1 bermasalah) Toko A')
@@ -115,7 +115,7 @@ test('kamera mati disebut di judul', async ({ page }) => {
 
 test('semua video gagal: judul tidak bilang semuanya baik', async ({ page }) => {
   await page.route('http://localhost:8889/**', (route) => route.abort())
-  await loginAs(page, 'pegawai-a')
+  await loginNew(page, 'employee')
   await page.goto('/live')
   await expect(page.getByRole('heading', { name: '2 video gagal dibuka di perangkat ini' })).toBeVisible()
 })
@@ -139,7 +139,7 @@ test('resolusi dan FPS hanya untuk admin', async ({ page }) => {
   await openCamera(page, 'Area Makan')
   await expect(player(page, 'Area Makan')).toContainText('terlihat', { timeout: 15_000 })
   await expect(page.getByText('FPS')).toHaveCount(0)
-  await loginAs(page, 'admin-a')
+  await loginNew(page, 'admin')
   await page.reload()
   await expect(page.getByText(/^1280×720 · \d+ FPS$/)).toBeVisible({ timeout: 15_000 })
 })

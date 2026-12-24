@@ -91,7 +91,7 @@ Aturan `check_shape`:
 
 Urutan pemeriksaan sama dengan urutan tabel.
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
 
 ```python
 SQUARE = [(0.1, 0.1), (0.4, 0.1), (0.4, 0.4), (0.1, 0.4)]
@@ -119,8 +119,8 @@ def test_check_shape(kind, points, message): ...
   - `test_deleting_camera_deletes_zones`
   - `test_seed_keeps_edited_zones`: seed dua kali menghasilkan 3 zona, dan titik yang sudah diubah tidak ditimpa.
   - `test_routes_guarded.py`: tambah `zone_id=1`, batas `checked` menjadi 22.
-- [ ] **Step 2:** `docker compose run --rm backend python -m pytest`. Expected: FAIL (modul `app.zones` belum ada).
-- [ ] **Step 3:** Implementasikan. `ValueError` dari `check_shape` menjadi 422 di router. `LABELS` ditambah `kind` "Jenis zona" dan `points` "Titik zona". Seed menambah tiga zona di "Area Makan", hanya jika belum ada. Letaknya mengikuti orang buatan di `sample.py`, supaya Fase 4 punya data yang bergerak:
+- [x] **Step 2:** `docker compose run --rm backend python -m pytest`. Expected: FAIL (modul `app.zones` belum ada).
+- [x] **Step 3:** Implementasikan. `ValueError` dari `check_shape` menjadi 422 di router. `LABELS` ditambah `kind` "Jenis zona" dan `points` "Titik zona". Seed menambah tiga zona di "Area Makan", hanya jika belum ada. Letaknya mengikuti orang buatan di `sample.py`, supaya Fase 4 punya data yang bergerak:
 
 | Nama | Jenis | Titik |
 |---|---|---|
@@ -128,8 +128,8 @@ def test_check_shape(kind, points, message): ...
 | Meja 1 | `table` | (0.35, 0.55), (0.60, 0.55), (0.60, 0.75), (0.35, 0.75) |
 | Kasir | `work_area` | (0.68, 0.75), (0.92, 0.75), (0.92, 0.95), (0.68, 0.95) |
 
-- [ ] **Step 4:** Jalankan lagi. Expected: PASS, termasuk `test_models_match_migrations`.
-- [ ] **Step 5:** Commit `feat: simpan zona per kamera`.
+- [x] **Step 4:** Jalankan lagi. Expected: PASS, termasuk `test_models_match_migrations`.
+- [x] **Step 5:** Commit `feat: simpan zona per kamera`.
 
 ### Task 2: Zona dan tombol tampilan di Live
 
@@ -147,7 +147,7 @@ def test_check_shape(kind, points, message): ...
   - `<ZoneLayer zones width height labels={boolean} />`: SVG dengan `viewBox="0 0 width height"`. Tiap zona adalah `<g data-zone={name}>`
   - `<LivePlayer>` mendapat `zones: Zone[]`, `showBoxes: boolean`, `showZones: boolean`
 
-- [ ] **Step 1:** Tulis tes:
+- [x] **Step 1:** Tulis tes:
 
 ```ts
 test('panah pintu menunjuk ke sisi kanan arah garis', () => {
@@ -160,15 +160,15 @@ test('panah pintu menunjuk ke sisi kanan arah garis', () => {
   - `zones.spec.ts`, `pegawai-a` membuka "Area Makan": `[data-zone="Meja 1"]` terlihat beserta namanya. Mematikan "Zona" menyembunyikannya, dan pilihan itu bertahan setelah halaman dimuat ulang.
   - `zones.spec.ts`: "Kotak" dimatikan, lalu jumlah orang tetap tampil dan kanvas kosong (semua piksel transparan).
   - `zones.spec.ts` video 4:3: buat `video` berukuran 640×480 dengan mengganti `srcObject` memakai `canvas.captureStream()`. Expected: titik kiri atas SVG dan isi kanvas sama-sama mulai di tepi gambar, selisih paling banyak 2 piksel.
-- [ ] **Step 2:** `npm test` dan `npx playwright test zones`. Expected: FAIL.
-- [ ] **Step 3:** Implementasikan:
+- [x] **Step 2:** `npm test` dan `npx playwright test zones`. Expected: FAIL.
+- [x] **Step 3:** Implementasikan:
   - LivePage mengambil zona seluruh toko sekali untuk semua kamera, diulang tiap 30 detik. Kegagalan mengambil zona tidak mengganggu video.
   - Zona hanya tampil selama `info` ada, memakai `info.width` dan `info.height`. `.live-stage canvas` mendapat `object-fit: contain`.
   - `startOverlay` mendapat `showBoxes: () => boolean`. Jika mati, `draw` dipanggil dengan daftar kosong, sedangkan `people.add` tetap memakai isi paket.
   - Garis memakai `vector-effect: non-scaling-stroke`, berpasangan dengan garis gelap seperti kotak orang. Satu warna `--zone` (biru pucat) untuk semua jenis, supaya tidak tertukar dengan kuning, hijau, dan merah yang sudah punya arti. Ukuran teks tetap 14 piksel di layar berapa pun lebar videonya.
   - "Kotak" dan "Zona" berupa checkbox di atas video, di grid dan saat diperbesar, juga di HP. Disimpan di `localStorage` sebagai `ivs.showBoxes` dan `ivs.showZones`.
-- [ ] **Step 4:** Jalankan lagi, ditambah `npx playwright test live sync`. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: zona dan tombol tampilan di Live`.
+- [x] **Step 4:** Jalankan lagi, ditambah `npx playwright test live sync`. Expected: PASS.
+- [x] **Step 5:** Commit `feat: zona dan tombol tampilan di Live`.
 
 ### Task 3: Halaman menggambar zona
 
@@ -183,11 +183,11 @@ test('panah pintu menunjuk ke sisi kanan arah garis', () => {
   - `captureFrame(cameraId: number, signal: AbortSignal) -> Promise<ImageBitmap>`: menutup sambungan setelah satu frame, gagal setelah 10 detik
   - `type Draft = {kind: ZoneKind; points: Point[]; closed: boolean}` dan fungsi murni `click(draft, point, radius)`, `move(draft, index, point)`, `finish(draft)`, `undo(draft)`, `flip(draft)`
 
-- [ ] **Step 1:** Tulis tes `draft.test.ts`:
+- [x] **Step 1:** Tulis tes `draft.test.ts`:
   - `click` menambah titik. Klik dalam `radius` dari titik terakhir diabaikan (klik ganda). Klik dalam `radius` dari titik pertama menutup area jika sudah ada 3 titik.
   - Pintu tertutup sendiri pada titik kedua. Area tertutup sendiri pada titik ke-20.
   - `move` membatasi nilai ke 0-1 dan membulatkan 4 angka. `flip` menukar kedua titik pintu. `undo` membuka lagi area yang sudah tertutup, lalu menghapus titik terakhir pada panggilan berikutnya.
-- [ ] **Step 2:** Tulis tes `zones.spec.ts` (nama dari `unique('Zona')`, kamera dibuat tes sendiri dengan `test/marker` supaya ikut terhapus oleh teardown):
+- [x] **Step 2:** Tulis tes `zones.spec.ts` (nama dari `unique('Zona')`, kamera dibuat tes sendiri dengan `test/marker` supaya ikut terhapus oleh teardown):
   - Admin memilih "Meja", mengklik empat sudut, menutup, memberi nama, lalu menyimpan. Zona muncul di daftar dan di Live, dan titiknya di API meleset paling banyak 0,01 dari tempat klik.
   - Admin menggambar pintu, menekan "Balik arah", dan urutan titik di API terbalik.
   - Titik yang difokuskan lalu ditekan panah kanan bergeser 0,01.
@@ -195,8 +195,8 @@ test('panah pintu menunjuk ke sisi kanan arah garis', () => {
   - `POST /api/cameras/*/live` digagalkan: tampil "Gambar kamera tidak bisa diambil" dan "Coba lagi", tombol gambar mati, tetapi zona lama bisa diganti namanya dan dihapus.
   - `super` membuka halaman ini lalu mengganti toko: tampil "Kamera ini tidak ada di Toko B" dengan tautan ke daftar kamera.
   - `pegawai-a` membuka alamatnya langsung: "Halaman ini tidak tersedia untuk akun Anda".
-- [ ] **Step 3:** Jalankan keduanya. Expected: FAIL.
-- [ ] **Step 4:** Implementasikan. Gambar di kiri, daftar zona di kanan:
+- [x] **Step 3:** Jalankan keduanya. Expected: FAIL.
+- [x] **Step 4:** Implementasikan. Gambar di kiri, daftar zona di kanan:
 
 ```
  < Kamera      Zona Area Makan            [Ambil ulang gambar]
@@ -214,9 +214,9 @@ test('panah pintu menunjuk ke sisi kanan arah garis', () => {
   - Gagal menyimpan tidak menghapus gambar. "Ambil ulang gambar" tidak menghapus gambar yang sedang dibuat.
   - Dialog hapus kamera ditambah kalimat "Zona di kamera ini ikut terhapus."
   - `CREATED` di `names.ts` ditambah `Zona`.
-- [ ] **Step 5:** Jalankan lagi, ditambah `npm run lint` dan `npm run build`. Expected: PASS.
-- [ ] **Step 6:** Periksa tampilan di 1280×720 dan 390×844 lewat tangkapan layar. Expected: tidak ada geseran ke samping.
-- [ ] **Step 7:** Commit `feat: gambar zona di browser`.
+- [x] **Step 5:** Jalankan lagi, ditambah `npm run lint` dan `npm run build`. Expected: PASS.
+- [x] **Step 6:** Periksa tampilan di 1280×720 dan 390×844 lewat tangkapan layar. Expected: tidak ada geseran ke samping.
+- [x] **Step 7:** Commit `feat: gambar zona di browser`.
 
 ### Task 4: Uji akses, dokumen, dan hasil untuk bab 4
 
@@ -227,11 +227,11 @@ test('panah pintu menunjuk ke sisi kanan arah garis', () => {
 **Interfaces:**
 - Consumes: semua dari Task 1-3.
 
-- [ ] **Step 1:** Tambah ke `access.spec.ts`: `admin-b` membaca, membuat, mengubah, dan menghapus zona Toko A (404 semua); `pegawai-a` membuat, mengubah, dan menghapus zona di tokonya (403 semua).
-- [ ] **Step 2:** Jalankan semua tes backend, engine, unit web, dan `npm run e2e`. Expected: PASS. `measure-sync` tidak stabil di laptop ini sejak Fase 2; jika gagal, catat angkanya apa adanya dan ulangi di PC lab.
-- [ ] **Step 3:** Ambil tiga tangkapan layar dengan data contoh. Tulis tabel skenario dan hasilnya di `docs/hasil/fase-3-zona.md`, dan tambahkan baris zona ke tabel hak akses.
-- [ ] **Step 4:** Tandai Fase 3 selesai di `docs/rencana/README.md`.
-- [ ] **Step 5:** Commit `docs: hasil fase 3`.
+- [x] **Step 1:** Tambah ke `access.spec.ts`: `admin-b` membaca, membuat, mengubah, dan menghapus zona Toko A (404 semua); `pegawai-a` membuat, mengubah, dan menghapus zona di tokonya (403 semua).
+- [x] **Step 2:** Jalankan semua tes backend, engine, unit web, dan `npm run e2e`. Expected: PASS. `measure-sync` tidak stabil di laptop ini sejak Fase 2; jika gagal, catat angkanya apa adanya dan ulangi di PC lab.
+- [x] **Step 3:** Ambil tiga tangkapan layar dengan data contoh. Tulis tabel skenario dan hasilnya di `docs/hasil/fase-3-zona.md`, dan tambahkan baris zona ke tabel hak akses.
+- [x] **Step 4:** Tandai Fase 3 selesai di `docs/rencana/README.md`.
+- [x] **Step 5:** Commit `docs: hasil fase 3`.
 
 ## Di luar fase ini
 

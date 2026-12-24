@@ -1,15 +1,17 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, PASSWORD } from './accounts'
+import { loginAs, loginNew } from './accounts'
 
-test('sandi salah, lalu masuk dan melihat video beserta kotaknya', async ({ page }) => {
+test('sandi salah, lalu masuk dan melihat video beserta kotaknya', async ({ page, context }) => {
+  const { username, password } = await loginNew(page, 'employee')
+  await context.clearCookies()
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByLabel('Username').fill('pegawai-a')
+  await page.getByLabel('Username').fill(username)
   await page.getByLabel('Kata sandi').fill('salah-sekali')
   await page.getByRole('button', { name: 'Masuk' }).click()
   await expect(page.getByRole('alert')).toHaveText('Username atau kata sandi salah')
 
-  await page.getByLabel('Kata sandi').fill(PASSWORD)
+  await page.getByLabel('Kata sandi').fill(password)
   await page.getByRole('button', { name: 'Masuk' }).click()
   await page.getByRole('link', { name: 'Kamera Uji' }).click()
   await expect(page).toHaveURL(/\/live\/\d+$/)
@@ -18,18 +20,20 @@ test('sandi salah, lalu masuk dan melihat video beserta kotaknya', async ({ page
   await expect(page.getByText('Data contoh')).toBeVisible()
 })
 
-test('kembali ke halaman semula setelah masuk', async ({ page }) => {
+test('kembali ke halaman semula setelah masuk', async ({ page, context }) => {
+  const { username, password } = await loginNew(page, 'admin')
+  await context.clearCookies()
   await page.goto('/akun')
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByText('Sesi habis')).toBeHidden()
-  await page.getByLabel('Username').fill('admin-a')
-  await page.getByLabel('Kata sandi').fill(PASSWORD)
+  await page.getByLabel('Username').fill(username)
+  await page.getByLabel('Kata sandi').fill(password)
   await page.getByRole('button', { name: 'Masuk' }).click()
   await expect(page).toHaveURL(/\/akun$/)
 })
 
 test('sesi habis saat halaman terbuka', async ({ page, context }) => {
-  await loginAs(page, 'pegawai-a')
+  await loginNew(page, 'employee')
   await page.goto('/live')
   await expect(page.getByRole('link', { name: 'Kamera Uji' })).toBeVisible()
   await context.clearCookies()
@@ -39,7 +43,7 @@ test('sesi habis saat halaman terbuka', async ({ page, context }) => {
 })
 
 test('gagal keluar diberitahukan, dan sesi habis tetap terdeteksi', async ({ page, context }) => {
-  await loginAs(page, 'pegawai-a')
+  await loginNew(page, 'employee')
   await page.goto('/akun')
   await page.route('**/api/logout', (route) => route.abort())
   await page.getByRole('button', { name: 'Keluar' }).click()
@@ -63,7 +67,7 @@ test.describe('di HP', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   test('muat di layar dan menu bisa dibuka', async ({ page }) => {
-    await loginAs(page, 'admin-a')
+    await loginNew(page, 'admin')
     await page.goto('/live')
     await expect(page.getByRole('link', { name: 'Kamera Uji' })).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

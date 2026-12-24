@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { loginAs } from './accounts'
+import { loginNew } from './accounts'
 
 test('halaman Kamera tidak menampilkan status lama sebagai status sekarang', async ({ page }) => {
-  await loginAs(page, 'admin-a')
+  await loginNew(page, 'admin')
   await page.goto('/pengaturan/kamera')
   const row = page.getByRole('listitem').filter({ hasText: 'Area Makan' })
   await expect(row).toContainText('Tersambung')
@@ -21,7 +21,7 @@ test('kolom kosong dijelaskan dalam bahasa Indonesia', async ({ page }) => {
 })
 
 test('judul tab menyebut halamannya, dan pengguna keyboard bisa melewati menu', async ({ page }) => {
-  await loginAs(page, 'admin-a')
+  await loginNew(page, 'admin')
   await page.goto('/pengaturan/pengguna')
   await expect(page).toHaveTitle('Pengguna · Toko A')
   await expect(page.getByRole('button', { name: 'Tambah pengguna' })).toBeVisible()
@@ -34,10 +34,10 @@ test('judul tab menyebut halamannya, dan pengguna keyboard bisa melewati menu', 
 
 test('toko tanpa kamera: admin diarahkan, pegawai diberi tahu', async ({ page }) => {
   await page.route('**/api/stores/*/cameras', (route) => route.fulfill({ json: [] }))
-  await loginAs(page, 'pegawai-a')
+  await loginNew(page, 'employee')
   await page.goto('/live')
   await expect(page.getByText('Hubungi admin toko untuk menambahkannya.')).toBeVisible()
-  await loginAs(page, 'admin-a')
+  await loginNew(page, 'admin')
   await page.reload()
   await page.getByRole('link', { name: 'Atur kamera' }).click()
   await expect(page).toHaveURL(/pengaturan\/kamera$/)
@@ -47,7 +47,7 @@ test.describe('di HP', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   test('menu tertutup saat mengetuk di luar atau menekan Escape', async ({ page }) => {
-    await loginAs(page, 'admin-a')
+    await loginNew(page, 'admin')
     await page.goto('/live')
     const menu = page.getByRole('button', { name: 'Menu' })
     await menu.click()

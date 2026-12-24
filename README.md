@@ -45,4 +45,4 @@ npm test            # tes unit
 npm run e2e         # tes di Chrome, perlu data contoh, sekitar 4 menit
 ```
 
-Tes di Chrome memakai layanan yang sedang berjalan. `reconnect` mematikan sebentar layanan `publisher-marker`, dan `measure-sync` memulai ulang `engine`, jadi jangan jalankan tesnya secara paralel. Data yang dibuat tes dihapus di akhir.
+Tes di Chrome memakai layanan yang sedang berjalan, dan membuat akunnya sendiri lewat `super`. `reconnect` mematikan sebentar layanan `publisher-marker`, dan `measure-sync` memulai ulang `engine`, jadi jangan jalankan tesnya secara paralel. Data yang dibuat tes dihapus di akhir.

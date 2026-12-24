@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { createEmployee, fromEnv, loginAs } from './accounts'
+import { createEmployee, fromEnv, loginAs, loginNew } from './accounts'
 import { unique } from './names'
 
 const MARKER_URL = `rtsp://publisher:${fromEnv('PUBLISH_PASSWORD')}@mediamtx:8554/test/marker`
 
 test('admin menambah, mengubah, menonton, dan menghapus kamera', async ({ page }) => {
   const name = unique('Kamera')
-  await loginAs(page, 'admin-a')
+  await loginNew(page, 'admin')
   await page.goto('/pengaturan/kamera')
   await page.getByRole('button', { name: 'Tambah kamera' }).click()
   const dialog = page.getByRole('dialog')
@@ -48,7 +48,7 @@ test('admin menambah, mengubah, menonton, dan menghapus kamera', async ({ page }
 
 test('admin menambah pegawai, mengganti sandinya, lalu menonaktifkannya', async ({ page, browser }) => {
   const username = unique('sari')
-  await loginAs(page, 'admin-a')
+  await loginNew(page, 'admin')
   await page.goto('/pengaturan/pengguna')
   await page.getByRole('button', { name: 'Tambah pengguna' }).click()
   const dialog = page.getByRole('dialog')
@@ -114,7 +114,7 @@ test('superadmin menambah toko beserta adminnya', async ({ page }) => {
 })
 
 test('pegawai tidak bisa membuka pengaturan', async ({ page }) => {
-  const admin = await loginAs(page, 'admin-a')
+  const admin = await loginNew(page, 'admin')
   const employee = await createEmployee(page, admin.store.id)
   await loginAs(page, employee.username, employee.password)
   await page.goto('/live')

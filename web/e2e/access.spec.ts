@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createEmployee, loginAs } from './accounts'
+import { createEmployee, loginAs, loginNew } from './accounts'
+
+const ZONE = { name: 'X', kind: 'table', points: [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4]] }
 
 type Item = { id: number; name: string; username?: string; role?: string }
 const list = async (page: Page, path: string): Promise<Item[]> => (await page.request.get(path)).json()
@@ -17,19 +19,24 @@ const openBoxes = (page: Page, cameraId: number) =>
   )
 
 test('admin toko lain tidak bisa menyentuh Toko A', async ({ page }) => {
-  const { store } = await loginAs(page, 'admin-a')
+  const { store } = await loginNew(page, 'admin')
   const [camera] = await list(page, `/api/stores/${store.id}/cameras`)
+  const [zone] = await list(page, `/api/stores/${store.id}/zones`)
   const employee = (await list(page, `/api/stores/${store.id}/users`)).find((user) => user.role === 'employee')!
   await page.goto('/akun')
   expect(await openBoxes(page, camera.id)).toBe('diterima')
 
-  await loginAs(page, 'admin-b')
+  await loginNew(page, 'admin', 'Toko B')
   const attempts: [string, string, object?][] = [
     ['GET', `/api/stores/${store.id}/cameras`],
     ['POST', `/api/stores/${store.id}/cameras`, { name: 'X', rtsp_url: 'rtsp://10.0.0.1/1' }],
     ['PATCH', `/api/cameras/${camera.id}`, { name: 'X' }],
     ['DELETE', `/api/cameras/${camera.id}`],
     ['POST', `/api/cameras/${camera.id}/live`],
+    ['GET', `/api/stores/${store.id}/zones`],
+    ['POST', `/api/cameras/${camera.id}/zones`, ZONE],
+    ['PATCH', `/api/zones/${zone.id}`, { name: 'X' }],
+    ['DELETE', `/api/zones/${zone.id}`],
     ['GET', `/api/stores/${store.id}/users`],
     ['POST', `/api/stores/${store.id}/users`, { name: 'X', username: 'xxxx', password: 'sandi-xxxx', role: 'employee' }],
     ['PATCH', `/api/users/${employee.id}`, { active: false }],
@@ -42,8 +49,9 @@ test('admin toko lain tidak bisa menyentuh Toko A', async ({ page }) => {
 })
 
 test('pegawai hanya bisa melihat', async ({ page }) => {
-  const { store, id } = await loginAs(page, 'pegawai-a')
+  const { store, id } = await loginNew(page, 'employee')
   const [camera] = await list(page, `/api/stores/${store.id}/cameras`)
+  const [zone] = await list(page, `/api/stores/${store.id}/zones`)
   expect((await page.request.post(`/api/cameras/${camera.id}/live`)).status()).toBe(200)
   const attempts: [string, string, object?][] = [
     ['POST', '/api/stores', { name: 'X' }],
@@ -53,6 +61,9 @@ test('pegawai hanya bisa melihat', async ({ page }) => {
     ['DELETE', `/api/cameras/${camera.id}`],
     ['GET', `/api/stores/${store.id}/users`],
     ['POST', `/api/stores/${store.id}/users`, { name: 'X', username: 'xxxx', password: 'sandi-xxxx', role: 'employee' }],
+    ['POST', `/api/cameras/${camera.id}/zones`, ZONE],
+    ['PATCH', `/api/zones/${zone.id}`, { name: 'X' }],
+    ['DELETE', `/api/zones/${zone.id}`],
     ['PATCH', `/api/users/${id}`, { name: 'X' }],
     ['POST', `/api/users/${id}/password`, { new: 'sandi-xxxx' }],
   ]
@@ -66,7 +77,7 @@ test('alamat internal tidak bisa dibuka dari browser', async ({ page }) => {
   const response = await page.request.get('/internal/cameras')
   expect(response.headers()['content-type']).toContain('text/html')
 
-  const { store } = await loginAs(page, 'admin-a')
+  const { store } = await loginNew(page, 'admin')
   const [camera] = await list(page, `/api/stores/${store.id}/cameras`)
   const stolen = await page.request.post(`http://localhost:8889/cam-${camera.id}/whep`, {
     headers: { 'Content-Type': 'application/sdp' },
@@ -77,7 +88,7 @@ test('alamat internal tidak bisa dibuka dari browser', async ({ page }) => {
 
 test('pegawai yang dinonaktifkan terputus dari video dan kotak dalam 5 detik', async ({ page, browser }) => {
   const admin = await (await browser.newContext()).newPage()
-  const { store } = await loginAs(admin, 'admin-a')
+  const { store } = await loginNew(admin, 'admin')
   const employee = await createEmployee(admin, store.id)
   await loginAs(page, employee.username, employee.password)
   const camera = (await list(page, `/api/stores/${store.id}/cameras`)).find(({ name }) => name === 'Kamera Uji')!
