@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Camera } from '../api/types'
+import { PeopleCount } from '../components/PeopleCount'
 import { connectBoxes } from './boxes'
-import { describeCount } from './count'
 import { cameraHealth, playerNotice, type PlayerStatus } from './health'
 import { startOverlay, type VideoInfo } from './overlay'
 import { BoxBuffer } from './sync'
 import { connectWhep, type LiveTicket } from './whep'
 
 const RECONNECT_MS = 3000
+const FIRST_FRAME_MS = 10_000
 const DEFAULT_DELAY_MS = 400
 
 const delayKey = (cameraId: number) => `ivs.delayMs.${cameraId}`
@@ -23,13 +24,15 @@ function savedDelay(cameraId: number): number {
 type Props = {
   camera: Camera
   /** Fungsinya harus tetap sama di setiap render. */
-  onStatus: (cameraId: number, status: PlayerStatus) => void
+  onStatus: (cameraId: number, status: PlayerStatus | undefined) => void
   /** Diisi di grid: seluruh video menjadi tautan untuk memperbesar. */
   enlargeTo?: string
+  /** Resolusi dan FPS, untuk yang mengurus kamera. */
+  showSpecs?: boolean
 }
 
 /** Pasang `key={camera.id}` supaya pengaturan kamera lain tidak terbawa. */
-export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
+export function LivePlayer({ camera, onStatus, enlargeTo, showSpecs }: Props) {
   const cameraId = camera.id
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -40,6 +43,7 @@ export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
   const delayRef = useRef(delayMs)
 
   useEffect(() => onStatus(cameraId, status), [onStatus, cameraId, status])
+  useEffect(() => () => onStatus(cameraId, undefined), [onStatus, cameraId])
 
   useEffect(() => {
     const video = videoRef.current!
@@ -56,6 +60,13 @@ export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
       timer = setTimeout(connect, RECONNECT_MS)
     }
 
+    // Tersambung saja belum cukup: tanpa gambar, layar hitam bisa disangka ruangan kosong.
+    const showFrame = () => {
+      if (pc?.connectionState !== 'connected' || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return
+      clearTimeout(timer)
+      setStatus('live')
+    }
+
     const connect = async () => {
       try {
         const ticket = await api<LiveTicket>('POST', `/cameras/${cameraId}/live`)
@@ -63,7 +74,11 @@ export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
         pc = next
         const check = () => {
           if (next !== pc) return
-          if (next.connectionState === 'connected') setStatus('live')
+          if (next.connectionState === 'connected') {
+            clearTimeout(timer)
+            timer = setTimeout(retry, FIRST_FRAME_MS)
+            showFrame()
+          }
           if (next.connectionState === 'failed' || next.connectionState === 'closed') retry()
         }
         next.addEventListener('connectionstatechange', check)
@@ -73,9 +88,11 @@ export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
       }
     }
 
+    video.addEventListener('loadeddata', showFrame)
     void connect()
     return () => {
       abort.abort()
+      video.removeEventListener('loadeddata', showFrame)
       clearTimeout(timer)
       pc?.close()
       video.srcObject = null
@@ -112,7 +129,7 @@ export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
   const notice = playerNotice(camera, status)
   return (
     <figure className="live-player" aria-label={camera.name}>
-      <div className="live-stage">
+      <div className={health.tone === 'offline' ? 'live-stage live-stage-offline' : 'live-stage'}>
         <video ref={videoRef} autoPlay muted playsInline />
         <canvas ref={canvasRef} />
         {notice && (
@@ -123,20 +140,24 @@ export function LivePlayer({ camera, onStatus, enlargeTo }: Props) {
         <div className="live-name">
           <span className={`dot dot-${health.tone}`} />
           <strong>{camera.name}</strong>
-          <span className={health.tone === 'online' ? 'visually-hidden' : undefined}>{health.text}</span>
+          <span className={health.tone === 'online' || status === 'connecting' ? 'visually-hidden' : `status status-${health.tone}`}>
+            {health.text}
+          </span>
         </div>
         {info && (
-          <p className={info.count ? 'live-count' : 'live-count live-count-unknown'}>{describeCount(info.count)}</p>
+          <p className="live-count">
+            <PeopleCount count={info.count} />
+          </p>
         )}
+        {enlargeTo && <Maximize2 className="live-enlarge-icon" size={28} aria-hidden />}
         {enlargeTo && <Link className="live-enlarge" to={enlargeTo} aria-label={`Perbesar ${camera.name}`} />}
       </div>
-      <figcaption>
-        <span>
-          {info && `${info.width}×${info.height}`}
-          {info?.fps != null && ` · ${info.fps} FPS`}
-        </span>
-        {enlargeTo && <Maximize2 size={16} aria-hidden />}
-      </figcaption>
+      {showSpecs && info && (
+        <figcaption>
+          {info.width}×{info.height}
+          {info.fps !== null && ` · ${info.fps} FPS`}
+        </figcaption>
+      )}
       {approximate && !enlargeTo && (
         <label className="live-delay">
           Sinkronisasi perkiraan: atur jeda jika kotak tidak pas

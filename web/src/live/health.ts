@@ -7,6 +7,7 @@ export type Health = { tone: 'online' | 'offline' | 'unknown'; text: string }
 export function cameraHealth(camera: Camera, player?: PlayerStatus): Health {
   if (camera.status === 'offline') return { tone: 'offline', text: 'Terputus' }
   if (camera.status === 'online' && player === 'offline') return { tone: 'offline', text: 'Video gagal dibuka' }
+  if (player === 'connecting') return { tone: 'unknown', text: 'Menghubungkan' }
   if (camera.status === 'online' || player === 'live') return { tone: 'online', text: 'Tersambung' }
   return { tone: 'unknown', text: 'Belum diketahui' }
 }

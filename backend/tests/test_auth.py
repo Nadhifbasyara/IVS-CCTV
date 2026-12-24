@@ -28,7 +28,13 @@ def test_login_sets_httponly_cookie(client, budi):
         "name": "budi",
         "username": "budi",
         "role": "employee",
-        "store": {"id": budi.store_id, "name": "Toko A"},
+        "store": {
+            "id": budi.store_id,
+            "name": "Toko A",
+            "opens_at": None,
+            "closes_at": None,
+            "timezone": "Asia/Jakarta",
+        },
     }
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie

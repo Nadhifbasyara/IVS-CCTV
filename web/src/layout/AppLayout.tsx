@@ -75,10 +75,13 @@ function SignedIn() {
           <strong className="store-name">{store?.name}</strong>
         )}
         {analytics === 'sample' && <span className="badge badge-sample">Data contoh</span>}
-        {analytics === 'stopped' && <span className="badge badge-stopped">Analitik berhenti</span>}
+        {analytics === 'stopped' && <span className="badge badge-stopped">Deteksi berhenti</span>}
       </header>
       <div id="menu" className={open ? 'sidebar open' : 'sidebar'}>
-        <p className="brand">IVS Restoran dan Kafe</p>
+        <p className="brand">
+          <img src="/favicon.svg" alt="" width={32} height={32} />
+          IVS Restoran dan Kafe
+        </p>
         <nav aria-label="Menu utama">
           {MENU.filter((item) => item.roles.includes(user.role)).map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} onClick={() => setOpen(false)}>

@@ -16,5 +16,7 @@ export function gridPage<T>(cameras: T[], size: GridSize, page: number) {
   const current = Math.min(page, pages - 1)
   const first = current * perPage
   const shown = cameras.slice(first, first + perPage)
-  return { columns, rows: Math.ceil(shown.length / columns), pages, page: current, first, shown }
+  // Dua atau tiga kamera: yang pertama besar, sisanya di sampingnya.
+  const featured = size === 0 && (cameras.length === 2 || cameras.length === 3)
+  return { featured, columns, rows: Math.ceil(shown.length / columns), pages, page: current, first, shown }
 }

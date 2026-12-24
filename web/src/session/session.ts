@@ -1,10 +1,10 @@
 import { createContext, useContext } from 'react'
-import type { Me, Store } from '../api/types'
+import type { Me, Store, StoreInfo } from '../api/types'
 
 export type Session = {
   user: Me
   /** Toko yang sedang ditampilkan. Null jika superadmin belum punya toko. */
-  store: { id: number; name: string } | null
+  store: StoreInfo | null
   /** Hanya terisi untuk superadmin. */
   stores: Store[]
   setStoreId: (id: number) => void

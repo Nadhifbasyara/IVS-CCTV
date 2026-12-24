@@ -29,6 +29,6 @@ export async function createEmployee(page: Page, storeId: number, password = 'sa
 export async function openCamera(page: Page, name: string, username: Account = 'pegawai-a') {
   await loginAs(page, username)
   await page.goto('/live')
-  await page.getByRole('link', { name }).click()
+  await page.getByRole('link', { name: `Perbesar ${name}` }).click()
   await expect(page).toHaveURL(/\/live\/\d+$/)
 }

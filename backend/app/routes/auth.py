@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict
@@ -33,6 +33,9 @@ class StoreRef(BaseModel):
 
     id: int
     name: str
+    opens_at: time | None
+    closes_at: time | None
+    timezone: str
 
 
 class Me(BaseModel):

@@ -5,18 +5,18 @@ export type Me = {
   name: string
   username: string
   role: Role
-  store: { id: number; name: string } | null
+  store: StoreInfo | null
 }
 
-export type Store = {
+export type StoreInfo = {
   id: number
   name: string
-  address: string
   opens_at: string | null
   closes_at: string | null
   timezone: string
-  active: boolean
 }
+
+export type Store = StoreInfo & { address: string; active: boolean }
 
 export type User = { id: number; name: string; username: string; role: Role; active: boolean }
 

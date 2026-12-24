@@ -86,7 +86,9 @@ test('grid menampilkan semua kamera, dan susunannya diingat', async ({ page }) =
   await expect
     .poll(() => page.locator('video').evaluateAll((all) => all.map((v) => (v as HTMLVideoElement).videoWidth)), { timeout: 15_000 })
     .toEqual([1280, 1280])
-  await expect(page.getByText('2 dari 2 kamera tersambung')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Semua kamera terpantau' })).toBeVisible()
+  await expect(page.getByText(/\d\d\.\d\d/)).toBeVisible()
+  await expect(page.getByText('FPS')).toHaveCount(0)
 
   await page.getByLabel('Susunan').selectOption({ label: '1×1' })
   await expect(page.locator('video')).toHaveCount(1)
@@ -96,7 +98,7 @@ test('grid menampilkan semua kamera, dan susunannya diingat', async ({ page }) =
   await expect(page.locator('video')).toHaveCount(1)
 })
 
-test('kamera mati disebut di ringkasan', async ({ page }) => {
+test('kamera mati disebut di judul', async ({ page }) => {
   await page.route('**/api/stores/*/cameras', async (route) => {
     const response = await route.fetch()
     const cameras = await response.json()
@@ -104,7 +106,40 @@ test('kamera mati disebut di ringkasan', async ({ page }) => {
   })
   await loginAs(page, 'pegawai-a')
   await page.goto('/live')
-  await expect(page.getByText('1 dari 2 kamera tersambung')).toBeVisible()
-  await expect(page.getByText('Terputus: Kamera Uji')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Kamera Uji tidak terpantau' })).toBeInViewport()
+  await expect(page).toHaveTitle('(1 bermasalah) Toko A')
   await expect(player(page, 'Kamera Uji')).toContainText('Terputus')
+  await page.getByRole('link', { name: 'Kamera Uji: Terputus' }).click()
+  await expect(page).toHaveTitle('(1 bermasalah) Kamera Uji · Toko A')
+})
+
+test('semua video gagal: judul tidak bilang semuanya baik', async ({ page }) => {
+  await page.route('http://localhost:8889/**', (route) => route.abort())
+  await loginAs(page, 'pegawai-a')
+  await page.goto('/live')
+  await expect(page.getByRole('heading', { name: '2 video gagal dibuka di perangkat ini' })).toBeVisible()
+})
+
+test('video yang belum muncul tidak tampak seperti ruangan kosong', async ({ page }) => {
+  // Tersambung, tetapi tidak ada gambar yang datang.
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { set() {}, get: () => null })
+  })
+  await openCamera(page, 'Area Makan')
+  await page.waitForTimeout(4000)
+  await expect(player(page, 'Area Makan')).toContainText('Menghubungkan ke kamera…')
+})
+
+test('daftar kamera menyebut jumlah orang di kamera lain', async ({ page }) => {
+  await openCamera(page, 'Area Makan')
+  await expect(row(page, 'Kamera Uji')).toContainText(/\d+ orang/)
+})
+
+test('resolusi dan FPS hanya untuk admin', async ({ page }) => {
+  await openCamera(page, 'Area Makan')
+  await expect(player(page, 'Area Makan')).toContainText('terlihat', { timeout: 15_000 })
+  await expect(page.getByText('FPS')).toHaveCount(0)
+  await loginAs(page, 'admin-a')
+  await page.reload()
+  await expect(page.getByText(/^1280×720 · \d+ FPS$/)).toBeVisible({ timeout: 15_000 })
 })

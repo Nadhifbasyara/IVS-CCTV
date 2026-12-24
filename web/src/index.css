@@ -10,6 +10,7 @@
   --text: oklch(0.95 0 0);
   --muted: oklch(0.78 0 0);
   /* Pilihan, fokus, dan tombol utama memakai --text. */
+  /* Hijau hanya untuk sambungan yang baik, bukan untuk jumlah orang. */
   --healthy: oklch(0.8 0.14 155);
   --detected: oklch(0.85 0.13 80);
   --danger: oklch(0.77 0.12 25);
@@ -234,6 +235,9 @@ button.danger {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
   padding: 16px;
   font-weight: 600;
@@ -327,35 +331,73 @@ button.menu-button {
 .app > .page:has(> .live) {
   display: grid;
   max-width: none;
-  padding-bottom: 0;
 }
 
 .live {
-  /* Tinggi yang dipakai selain video: bar atas, alat, keterangan, dan ringkasan. */
-  --chrome: 180px;
+  /* Tinggi yang dipakai selain video: bar atas, judul, dan jarak. */
+  --chrome: 160px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
 }
 
-.live-toolbar {
+/* Baris daftar masalah ikut memakai tinggi layar. */
+.live:has(.problems) {
+  --chrome: 212px;
+}
+
+.live-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  min-height: 42px;
 }
 
-.live-toolbar h1 {
+.live-state {
+  flex: 1 1 280px;
+}
+
+.live-state h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
+}
+
+.live-state p {
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.alert-icon {
+  flex: none;
+  color: var(--danger);
+}
+
+.problems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problems a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--danger);
 }
 
 .back {
   display: inline-flex;
   align-items: center;
+  align-self: start;
   gap: 8px;
-  min-height: 42px;
+  min-height: 44px;
 }
 
 .grid-size {
@@ -374,10 +416,20 @@ button.menu-button {
 
 .live-grid {
   /* Lebar kolom supaya semua baris muat di layar. */
-  --fit: calc(((100dvh - var(--chrome)) / var(--rows) - 44px) * 16 / 9);
+  --fit: calc((100dvh - var(--chrome) - (var(--rows) - 1) * 12px) / var(--rows) * 16 / 9);
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, max(280px, var(--fit))));
-  gap: 8px 12px;
+  align-items: start;
+  gap: 12px;
+}
+
+.live-grid.featured {
+  grid-template-columns: 2fr 1fr;
+  max-width: max(560px, calc((100dvh - var(--chrome)) * 16 / 9 * 1.5));
+}
+
+.live-grid.featured > :first-child {
+  grid-row: span 2;
 }
 
 .live-single {
@@ -390,8 +442,14 @@ button.menu-button {
 
 @media (max-width: 640px), (orientation: portrait) {
   .live-grid,
+  .live-grid.featured,
   .live-single {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Kamera selalu satu kolom di sini. */
+  .live-head .grid-size {
+    display: none;
   }
 }
 
@@ -411,10 +469,11 @@ button.menu-button {
 .camera-list a {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0 8px;
-  padding: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
   border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--panel);
@@ -510,23 +569,43 @@ button.menu-button {
   white-space: nowrap;
 }
 
-.live-count {
-  bottom: 8px;
-  padding: 4px 10px;
-  background: var(--healthy);
-  color: #000;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.live-count-unknown {
-  background: rgb(0 0 0 / 0.75);
+.live-name .status {
   color: var(--text);
 }
 
+.live-count {
+  bottom: 8px;
+  padding: 2px 10px;
+  background: rgb(0 0 0 / 0.75);
+}
+
+.people {
+  font-size: var(--size-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.people strong {
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.people small {
+  color: var(--muted);
+  font-size: 1em;
+}
+
+.live-count .people strong {
+  font-size: var(--size-page);
+}
+
 .live-single .live-name,
-.live-single .live-count {
+.live-single .live-count .people {
   font-size: 1rem;
+}
+
+.live-single .live-count .people strong {
+  font-size: 2rem;
 }
 
 .dot {
@@ -545,25 +624,41 @@ button.menu-button {
   background: var(--danger);
 }
 
+/* Di luar video, supaya tetap terlihat di atas gambar apa pun. */
+.live-stage-offline {
+  outline: 2px solid var(--danger);
+}
+
+.live-enlarge-icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 6px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.75);
+}
+
 .live-enlarge {
   position: absolute;
   inset: 0;
   border-radius: 8px;
 }
 
+/* Garis terang selalu berpasangan dengan garis gelap, karena videonya bisa terang. */
 .live-enlarge:hover {
-  box-shadow: inset 0 0 0 2px var(--text);
+  box-shadow:
+    inset 0 0 0 2px var(--text),
+    inset 0 0 0 4px #000;
 }
 
 .live-enlarge:focus-visible {
-  outline-offset: -2px;
+  outline: 3px solid var(--text);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px #000;
 }
 
 .live-player figcaption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
+  margin-top: 8px;
   color: var(--muted);
   font-size: var(--size-small);
   font-variant-numeric: tabular-nums;
@@ -574,17 +669,6 @@ button.menu-button {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.live-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: auto -16px 0;
-  padding: 8px 16px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--size-small);
 }
 
 /* Pengaturan */
