@@ -20,6 +20,8 @@ class FakePeer extends EventTarget {
   }
 }
 
+const ticket = { whep_url: 'http://x', token: 't' }
+
 afterEach(() => vi.unstubAllGlobals())
 
 function setup(status = 201) {
@@ -42,7 +44,7 @@ function setup(status = 201) {
 test('koneksi yang dibatalkan tidak menimpa video', async () => {
   const { peers, respond, video } = setup()
   const abort = new AbortController()
-  const result = connectWhep('http://x', video, abort.signal)
+  const result = connectWhep(ticket, video, abort.signal)
   abort.abort()
   respond()
   await expect(result).rejects.toThrow()
@@ -53,13 +55,13 @@ test('koneksi yang dibatalkan tidak menimpa video', async () => {
 test('jawaban selain 201 ditolak dan koneksi ditutup', async () => {
   const { peers, respond, video } = setup(404)
   respond()
-  await expect(connectWhep('http://x', video)).rejects.toThrow('Video tidak bisa dibuka')
+  await expect(connectWhep(ticket, video)).rejects.toThrow('Video tidak bisa dibuka')
   expect(peers[0].closed).toBe(true)
 })
 
 test('video tersambung', async () => {
   const { respond, video } = setup()
   respond()
-  await connectWhep('http://x', video)
+  await connectWhep(ticket, video)
   expect(video.srcObject).toBe('stream')
 })

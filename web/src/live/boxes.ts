@@ -1,19 +1,23 @@
+import { api } from '../api/client'
 import type { BoxPacket } from './sync'
 
-const BACKEND_WS_URL = 'ws://localhost:8000'
 const RECONNECT_MS = 1000
+const POLICY_VIOLATION = 1008
 
 /** Menerima paket kotak dan menyambung ulang sendiri. Mengembalikan fungsi untuk berhenti. */
-export function connectBoxes(camera: string, onPacket: (packet: BoxPacket) => void): () => void {
+export function connectBoxes(cameraId: number, onPacket: (packet: BoxPacket) => void): () => void {
   let stopped = false
   let ws: WebSocket
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const connect = () => {
-    ws = new WebSocket(`${BACKEND_WS_URL}/ws/boxes/${encodeURIComponent(camera)}`)
+    ws = new WebSocket(`/ws/boxes/${cameraId}`)
     ws.onmessage = (event) => onPacket(JSON.parse(event.data))
-    ws.onclose = () => {
-      if (!stopped) timer = setTimeout(connect, RECONNECT_MS)
+    ws.onclose = ({ code }) => {
+      if (stopped) return
+      // Hak dicabut. Jika loginnya ikut berakhir, jawaban 401 membawa pengguna ke halaman login.
+      if (code === POLICY_VIOLATION) api('GET', '/me').catch(() => {})
+      timer = setTimeout(connect, RECONNECT_MS)
     }
   }
   connect()

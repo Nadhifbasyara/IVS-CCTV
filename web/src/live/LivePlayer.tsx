@@ -1,28 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
+import { api } from '../api/client'
 import { connectBoxes } from './boxes'
 import { startOverlay } from './overlay'
 import { BoxBuffer } from './sync'
-import { connectWhep, whepUrl } from './whep'
+import { connectWhep, type LiveTicket } from './whep'
 
 const RECONNECT_MS = 3000
 const DEFAULT_DELAY_MS = 400
 
 type Status = 'connecting' | 'live' | 'offline'
 
-const delayKey = (camera: string) => `ivs.delayMs.${camera}`
+const delayKey = (cameraId: number) => `ivs.delayMs.${cameraId}`
 
-function savedDelay(camera: string): number {
-  const saved = localStorage.getItem(delayKey(camera))
+function savedDelay(cameraId: number): number {
+  const saved = localStorage.getItem(delayKey(cameraId))
   return saved === null ? DEFAULT_DELAY_MS : Number(saved)
 }
 
-/** Pasang `key={camera}` supaya pengaturan kamera lain tidak terbawa. */
-export function LivePlayer({ camera }: { camera: string }) {
+/** Pasang `key={cameraId}` supaya pengaturan kamera lain tidak terbawa. */
+export function LivePlayer({ cameraId, name }: { cameraId: number; name: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<Status>('connecting')
   const [approximate, setApproximate] = useState(false)
-  const [delayMs, setDelayMs] = useState(() => savedDelay(camera))
+  const [delayMs, setDelayMs] = useState(() => savedDelay(cameraId))
   const delayRef = useRef(delayMs)
 
   useEffect(() => {
@@ -42,7 +43,8 @@ export function LivePlayer({ camera }: { camera: string }) {
 
     const connect = async () => {
       try {
-        const next = await connectWhep(whepUrl(camera), video, abort.signal)
+        const ticket = await api<LiveTicket>('POST', `/cameras/${cameraId}/live`)
+        const next = await connectWhep(ticket, video, abort.signal)
         pc = next
         const check = () => {
           if (next !== pc) return
@@ -63,13 +65,13 @@ export function LivePlayer({ camera }: { camera: string }) {
       pc?.close()
       video.srcObject = null
     }
-  }, [camera])
+  }, [cameraId])
 
   // Kotak hanya digambar selama video berjalan, supaya tidak tertinggal saat kamera putus.
   useEffect(() => {
     if (status !== 'live') return
     const buffer = new BoxBuffer()
-    const disconnect = connectBoxes(camera, (packet) => buffer.push(packet))
+    const disconnect = connectBoxes(cameraId, (packet) => buffer.push(packet))
     const stopOverlay = startOverlay({
       video: videoRef.current!,
       canvas: canvasRef.current!,
@@ -81,12 +83,12 @@ export function LivePlayer({ camera }: { camera: string }) {
       disconnect()
       stopOverlay()
     }
-  }, [camera, status])
+  }, [cameraId, status])
 
   const changeDelay = (value: number) => {
     delayRef.current = value
     setDelayMs(value)
-    localStorage.setItem(delayKey(camera), String(value))
+    localStorage.setItem(delayKey(cameraId), String(value))
   }
 
   return (
@@ -100,7 +102,7 @@ export function LivePlayer({ camera }: { camera: string }) {
           </p>
         )}
       </div>
-      <figcaption>Kamera {camera}</figcaption>
+      <figcaption>{name}</figcaption>
       {approximate && (
         <label className="live-delay">
           Sinkronisasi perkiraan: atur jeda jika kotak tidak pas

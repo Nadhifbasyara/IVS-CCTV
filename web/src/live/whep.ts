@@ -1,7 +1,3 @@
-const MEDIAMTX_URL = 'http://localhost:8889'
-
-export const whepUrl = (camera: string) => `${MEDIAMTX_URL}/${encodeURIComponent(camera)}/whep`
-
 const ICE_GATHERING_LIMIT_MS = 1000
 
 // Video ditahan sebentar supaya kotak sempat tiba sebelum frame-nya tampil.
@@ -19,12 +15,15 @@ function iceGathered(pc: RTCPeerConnection): Promise<void> {
   })
 }
 
+/** Jawaban `POST /api/cameras/{id}/live`. Tiketnya berlaku 60 detik. */
+export type LiveTicket = { whep_url: string; token: string }
+
 /**
  * Membuka video live dari MediaMTX. Pemanggil bertugas menutup koneksinya.
  * Setelah `signal` dibatalkan, koneksi ditutup dan `video` tidak lagi diubah.
  */
 export async function connectWhep(
-  url: string,
+  { whep_url: url, token }: LiveTicket,
   video: HTMLVideoElement,
   signal?: AbortSignal,
 ): Promise<RTCPeerConnection> {
@@ -41,7 +40,7 @@ export async function connectWhep(
 
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/sdp' },
+      headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${token}` },
       body: pc.localDescription!.sdp,
       signal,
     })
