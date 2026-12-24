@@ -152,6 +152,7 @@ def test_store_access_matrix(db, make_store, make_user, role, own, manage, expec
   - `test_admin_cannot_touch_admin_account`: mengubah atau mengganti sandi admin lain di tokonya 403, pegawai toko lain 404.
   - `test_nobody_deactivates_self`: 409 "Akun sendiri tidak bisa dinonaktifkan".
   - `test_deactivating_user_ends_sessions` dan `test_deactivating_store_ends_its_users_sessions`
+  - `test_password_reset_ends_all_sessions_of_that_user`
   - `test_duplicate_username_message`: 409 "Username sudah dipakai".
   - `test_unknown_timezone_rejected`: 422.
 - [ ] **Step 2:** Jalankan. Expected: FAIL.
