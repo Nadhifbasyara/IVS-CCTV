@@ -15,6 +15,8 @@ test('sandi salah, lalu masuk dan melihat video beserta kotaknya', async ({ page
   await page.getByRole('button', { name: 'Masuk' }).click()
   await page.getByRole('link', { name: 'Kamera Uji' }).click()
   await expect(page).toHaveURL(/\/live\/\d+$/)
+  // Alamatnya berganti sedikit lebih dulu daripada isi halaman.
+  await expect(page.locator('video')).toHaveCount(1)
   await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBe(1280)
   await page.waitForFunction(() => (window as any).__ivsDebug?.box != null, null, { timeout: 15_000 })
   await expect(page.getByText('Data contoh')).toBeVisible()

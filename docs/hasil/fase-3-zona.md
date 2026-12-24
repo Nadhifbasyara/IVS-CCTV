@@ -20,6 +20,8 @@ Diuji pada 24 Desember 2026 di laptop, dengan backend, database, MediaMTX, dan C
 | Menggeser titik dengan tombol panah | Bergeser 1% tiap tekan | Sesuai |
 | Membuka halaman zona saat video tidak bisa diambil | Tidak bisa menggambar, tetapi zona lama bisa diganti namanya dan dihapus | Sesuai |
 | Superadmin mengganti toko di halaman zona | Halaman memberi tahu kamera itu bukan milik toko tersebut | Sesuai |
+| Menekan Escape saat zona sedang disimpan | Penyimpanan selesai dulu. Jika ditolak, gambarnya masih ada | Sesuai setelah diperbaiki |
+| Server gagal memuat ulang daftar zona sesudah menyimpan atau menghapus | Daftar tetap menampilkan keadaan terbaru | Sesuai setelah diperbaiki |
 | Mematikan "Zona" di Live, lalu memuat ulang halaman | Zona tetap tersembunyi | Sesuai |
 | Mematikan "Kotak" di Live | Kotak hilang, jumlah orang tetap dihitung | Sesuai |
 | Gambar video 4:3 di panggung 16:9 | Zona dan kotak menempel pada gambar, selisih paling banyak 2 piksel | Sesuai setelah diperbaiki. Sebelumnya kotak melenceng 95 piksel |

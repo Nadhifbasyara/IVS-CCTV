@@ -45,7 +45,17 @@ export function useApi<T>(path: string | null, everyMs?: number) {
     }
   }, [reload, everyMs, ignorePending])
 
+  /** Memasukkan perubahan yang sudah diterima server, tanpa mengambil ulang. */
+  const update = useCallback(
+    (change: (data: T) => T) => {
+      // Jawaban yang masih di jalan belum memuat perubahan ini.
+      ignorePending()
+      setLoaded((old) => (old?.path === path ? { ...old, data: change(old.data) } : old))
+    },
+    [path, ignorePending],
+  )
+
   // Data milik path lama, misalnya toko lain, tidak ikut ditampilkan.
   const current = loaded?.path === path ? loaded : null
-  return { data: current?.data ?? null, updatedAt: current?.at ?? null, error, reload }
+  return { data: current?.data ?? null, updatedAt: current?.at ?? null, error, reload, update }
 }

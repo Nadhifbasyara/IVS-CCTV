@@ -69,30 +69,40 @@ function useStill(cameraId: number) {
 type Editing = { id: number | null; name: string; draft: Draft }
 
 function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
-  const { data, error, reload } = useApi<Zone[]>(`/stores/${storeId}/zones`)
+  const { data, error, reload, update } = useApi<Zone[]>(`/stores/${storeId}/zones`)
   const still = useStill(camera.id)
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<Zone | null>(null)
   const zones = data?.filter((zone) => zone.camera_id === camera.id)
 
   const start = (kind: ZoneKind) => setEditing({ id: null, name: '', draft: { kind, points: [], closed: false } })
-  const change = (update: (draft: Draft) => Draft) =>
-    setEditing((current) => current && { ...current, draft: update(current.draft) })
+  const change = (edit: (draft: Draft) => Draft) => {
+    // Yang sedang dikirim tidak boleh berbeda dari yang terlihat.
+    if (!saving) setEditing((current) => current && { ...current, draft: edit(current.draft) })
+  }
   const cancel = () => setEditing(null)
 
-  const isEditing = editing !== null
+  const canCancel = editing !== null && !saving
   useEffect(() => {
-    if (!isEditing) return
+    if (!canCancel) return
     const onKey = ({ key }: KeyboardEvent) => key === 'Escape' && setEditing(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isEditing])
+  }, [canCancel])
 
   const save = async ({ id, name, draft: { kind, points } }: Editing) => {
-    if (id === null) await api('POST', `/cameras/${camera.id}/zones`, { name, kind, points })
-    else await api('PATCH', `/zones/${id}`, { name, points })
-    await reload()
-    setEditing(null)
+    setSaving(true)
+    try {
+      const saved =
+        id === null
+          ? await api<Zone>('POST', `/cameras/${camera.id}/zones`, { name, kind, points })
+          : await api<Zone>('PATCH', `/zones/${id}`, { name, points })
+      update((all) => [...all.filter((zone) => zone.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)))
+      setEditing(null)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -139,6 +149,7 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
             key={editing.id ?? 'baru'}
             editing={editing}
             canDraw={still.image !== null}
+            saving={saving}
             onName={(name) => setEditing({ ...editing, name })}
             onDraft={change}
             onCancel={cancel}
@@ -154,7 +165,12 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
                 </button>
               ))}
             </div>
-            {error && <p className="notice notice-error">{error}</p>}
+            {error && (
+              <div className="notice notice-error">
+                <p>Daftar zona tidak bisa dimuat. {error}.</p>
+                <button onClick={reload}>Muat ulang zona</button>
+              </div>
+            )}
             {zones?.length === 0 && <p className="muted">Belum ada zona di kamera ini.</p>}
             <ul className="rows">
               {zones?.map((zone) => (
@@ -191,7 +207,7 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
           onClose={() => setDeleting(null)}
           onSubmit={async () => {
             await api('DELETE', `/zones/${deleting.id}`)
-            await reload()
+            update((all) => all.filter(({ id }) => id !== deleting.id))
           }}
         >
           <p>Zona “{deleting.name}” akan dihapus dan tidak bisa dikembalikan.</p>
@@ -211,13 +227,14 @@ function instruction(draft: Draft | null): string {
 type FormProps = {
   editing: Editing
   canDraw: boolean
+  saving: boolean
   onName: (name: string) => void
   onDraft: (update: (draft: Draft) => Draft) => void
   onCancel: () => void
   onSave: () => Promise<void>
 }
 
-function ZoneForm({ editing: { id, name, draft }, canDraw, onName, onDraft, onCancel, onSave }: FormProps) {
+function ZoneForm({ editing: { id, name, draft }, canDraw, saving, onName, onDraft, onCancel, onSave }: FormProps) {
   const form = useSubmit(onSave)
   const label = KIND_LABEL[draft.kind]
   return (
@@ -232,39 +249,46 @@ function ZoneForm({ editing: { id, name, draft }, canDraw, onName, onDraft, onCa
         <p className="muted">Gambar di area yang hanya dilalui pegawai, misalnya di belakang meja kasir.</p>
       )}
       {draft.kind === 'door' && <p className="muted">Panah menunjuk ke arah masuk.</p>}
-      <FormField label="Nama" value={name} onChange={onName} maxLength={100} autoComplete="off" required />
-      {canDraw && (
+      <fieldset disabled={saving}>
+        <FormField label="Nama" value={name} onChange={onName} maxLength={100} autoComplete="off" required />
+        {canDraw && (
+          <div className="actions">
+            {draft.kind !== 'door' && !draft.closed && (
+              <button type="button" disabled={!canFinish(draft)} onClick={() => onDraft(finish)}>
+                Selesai
+              </button>
+            )}
+            {!draft.closed && (
+              <button type="button" disabled={draft.points.length === 0} onClick={() => onDraft(undo)}>
+                Hapus titik terakhir
+              </button>
+            )}
+            {draft.kind !== 'door' && draft.closed && (
+              <button type="button" onClick={() => onDraft(undo)}>
+                Buka lagi
+              </button>
+            )}
+            {draft.kind === 'door' && draft.closed && (
+              <button type="button" onClick={() => onDraft(flip)}>
+                Balik arah
+              </button>
+            )}
+            {draft.closed && (
+              <button type="button" onClick={() => onDraft((current) => ({ ...current, points: [], closed: false }))}>
+                Gambar ulang
+              </button>
+            )}
+          </div>
+        )}
         <div className="actions">
-          {draft.kind !== 'door' && !draft.closed && (
-            <button type="button" disabled={!canFinish(draft)} onClick={() => onDraft(finish)}>
-              Selesai
-            </button>
-          )}
-          {!draft.closed && (
-            <button type="button" disabled={draft.points.length === 0} onClick={() => onDraft(undo)}>
-              Hapus titik terakhir
-            </button>
-          )}
-          {draft.kind === 'door' && draft.closed && (
-            <button type="button" onClick={() => onDraft(flip)}>
-              Balik arah
-            </button>
-          )}
-          {draft.closed && (
-            <button type="button" onClick={() => onDraft((current) => ({ ...current, points: [], closed: false }))}>
-              Gambar ulang
-            </button>
-          )}
+          <button type="button" onClick={onCancel}>
+            Batal
+          </button>
+          <button className="primary" disabled={!draft.closed}>
+            Simpan
+          </button>
         </div>
-      )}
-      <div className="actions">
-        <button type="button" onClick={onCancel}>
-          Batal
-        </button>
-        <button className="primary" disabled={form.busy || !draft.closed}>
-          Simpan
-        </button>
-      </div>
+      </fieldset>
     </form>
   )
 }

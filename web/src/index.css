@@ -951,3 +951,12 @@ dialog::backdrop {
 .zone-side p {
   margin: 0;
 }
+
+.zone-side fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

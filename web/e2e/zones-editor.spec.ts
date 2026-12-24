@@ -164,3 +164,67 @@ test('pegawai tidak bisa membuka halaman zona', async ({ page }) => {
   await page.goto('/pengaturan/kamera/1/zona')
   await expect(page.getByText('Halaman ini tidak tersedia untuk akun Anda')).toBeVisible()
 })
+
+for (const rejected of [false, true]) {
+  test(`Escape selama menyimpan tidak membuang gambar (${rejected ? 'ditolak' : 'diterima'})`, async ({ page }) => {
+    const camera = await newCamera(page)
+    await openEditor(page, camera.id)
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/api/cameras/*/zones', async (route) => {
+      await held
+      if (rejected) await route.fulfill({ status: 409, json: { detail: 'Nama zona sudah dipakai di toko ini' } })
+      else await route.continue()
+    })
+    await page.getByRole('button', { name: 'Meja', exact: true }).click()
+    await clickPoints(page, [...TABLE, TABLE[0]])
+    const name = unique('Zona')
+    await page.getByLabel('Nama').fill(name)
+    await page.getByRole('button', { name: 'Simpan' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Batal' })).toBeDisabled()
+    await expect(page.getByLabel('Nama')).toBeDisabled()
+    answer()
+    if (rejected) {
+      await expect(page.getByRole('alert')).toHaveText('Nama zona sudah dipakai di toko ini')
+      await expect(page.getByLabel('Nama')).toHaveValue(name)
+      await expect(page.getByLabel(/^Titik \d dari 4$/)).toHaveCount(4)
+      await page.keyboard.press('Escape')
+      await expect(page.getByLabel('Nama')).toBeHidden()
+    } else {
+      await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible()
+    }
+  })
+}
+
+test('daftar zona tetap benar ketika memuat ulang gagal', async ({ page }) => {
+  const camera = await newCamera(page)
+  let down = true
+  await page.route('**/api/stores/*/zones', (route) => (down ? route.fulfill({ status: 502, body: '' }) : route.continue()))
+  await openEditor(page, camera.id)
+  await expect(page.getByRole('button', { name: 'Meja', exact: true })).toBeDisabled()
+  down = false
+  await page.getByRole('button', { name: 'Muat ulang zona' }).click()
+  await page.getByRole('button', { name: 'Meja', exact: true }).click()
+  down = true
+  await clickPoints(page, [...TABLE, TABLE[0]])
+  const name = unique('Zona')
+  await page.getByLabel('Nama').fill(name)
+  await page.getByRole('button', { name: 'Simpan' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: name })
+  await expect(row).toBeVisible()
+  await row.getByRole('button', { name: `Hapus ${name}` }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Hapus zona' }).click()
+  await expect(row).toBeHidden()
+})
+
+test('area yang sudah tertutup bisa dibuka lagi untuk menambah sudut', async ({ page }) => {
+  const camera = await newCamera(page)
+  await openEditor(page, camera.id)
+  await page.getByRole('button', { name: 'Meja', exact: true }).click()
+  await clickPoints(page, [...TABLE.slice(0, 3), TABLE[0]])
+  await page.getByRole('button', { name: 'Buka lagi' }).click()
+  await clickPoints(page, [TABLE[3], TABLE[0]])
+  await expect(page.getByLabel(/^Titik \d dari 4$/)).toHaveCount(4)
+  await expect(page.getByRole('button', { name: 'Buka lagi' })).toBeVisible()
+})
