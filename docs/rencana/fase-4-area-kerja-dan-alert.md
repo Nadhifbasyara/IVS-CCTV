@@ -16,7 +16,7 @@ Lihat [README](README.md#global-constraints), [Fase 2](fase-2-fondasi.md#global-
 
 - Kamera atau analitik mati berarti **tidak diketahui**, tidak pernah "kosong".
 - Orang berada di area jika titik tengah bawah kotaknya, `(x + w/2, y + h)`, ada di dalam area.
-- Area dinyatakan kosong setelah 10 detik tanpa orang, dihitung sejak orang terakhir terlihat.
+- Area dinyatakan kosong setelah waktu tunggunya lewat tanpa orang (bawaan 10 detik, bisa diatur per area). Lama kosong tetap dihitung sejak orang terakhir terlihat.
 - Alert bawaan muncul setelah 5 menit kosong. Satu kejadian kosong menghasilkan satu alert.
 - Token bot hanya ada di `.env`. Token tidak boleh ada di jawaban API, database, atau log. URL Telegram memuat token, jadi yang dicatat dari kegagalan hanya jenis error atau kode statusnya, dan log bawaan `httpx2` dibatasi ke `WARNING`.
 - Pesan Telegram hanya teks, tanpa foto.
@@ -29,7 +29,7 @@ Nilai di bawah dipakai kecuali kamu mengubahnya.
 
 | Hal | Pilihan |
 |---|---|
-| Pengaturan per area kerja | Batas kosong 1-120 menit dan jam kerja. Waktu tunggu 10 detik dibuat tetap untuk semua area, berbeda dari rancangan yang mengusulkan semua angka bisa diatur |
+| Pengaturan per area kerja | Batas kosong 1-120 menit (bawaan 5), waktu tunggu 5-60 detik (bawaan 10, bisa diatur sesuai keputusan Nadhif), dan jam kerja. Waktu tunggu baru berlaku paling lama 10 detik setelah disimpan, tanpa memutus periode yang berjalan |
 | Jam kerja area | Awalnya mengikuti jam buka toko. Jika jam toko juga kosong, aturan aktif sepanjang hari. Jam yang melewati tengah malam didukung |
 | Area sudah kosong saat jam kerja mulai | Dihitung sejak jam kerja mulai, bukan sejak semalam |
 | Jam kerja habis atau kamera mati saat alert terbuka | Alert ditutup dengan alasannya. Hanya "terisi kembali" yang menulis lama kosong ke Telegram |
@@ -79,7 +79,7 @@ Nilai di bawah dipakai kecuali kamu mengubahnya.
 
 **Interfaces:**
 - Produces:
-  - `Zone` ditambah `alert_after_minutes: int` (bawaan 5), `starts_at: time | None`, `ends_at: time | None`
+  - `Zone` ditambah `alert_after_minutes: int` (bawaan 5), `empty_after_seconds: int` (bawaan 10), `starts_at: time | None`, `ends_at: time | None`
   - `WorkAreaPeriod(id, zone_id, status, source, started_at, until_at, observed_at)`: `status` = `occupied | empty`, `zone_id` `ON DELETE CASCADE`, `UNIQUE (zone_id, started_at)`. `until_at` adalah akhir status yang sudah pasti. `observed_at` adalah frame terakhir yang diperiksa. "Tidak diketahui" tidak punya baris, melainkan celah di antara periode
   - `Alert(id, store_id, kind, camera_id, zone_id, period_id, subject, source, started_at, opened_at, ended_at, end_reason, read_at)`: `kind` = `area_empty | camera_offline`; `end_reason` = `filled | unknown | off_duty | online | removed`; tiga FK selain `store_id` memakai `SET NULL`; `subject` menyimpan nama zona atau kamera. Indeks unik parsial untuk `ended_at IS NULL`: satu per `zone_id` untuk `area_empty`, satu per `camera_id` untuk `camera_offline`
   - `AlertMessage(id, alert_id, user_id, event, status, created_at, next_try_at, attempts, sent_at)`: `event` = `opened | ended`; `status` = `pending | sent | failed`; `alert_id` dan `user_id` `ON DELETE CASCADE`; `UNIQUE (alert_id, user_id, event)`
@@ -87,8 +87,8 @@ Nilai di bawah dipakai kecuali kamu mengubahnya.
   - `duty_on(day: date, starts: time | None, ends: time | None, tz: str) -> tuple[datetime, datetime]`: jam kerja yang mulai pada `day`, dalam UTC. Tanpa jam berarti tengah malam ke tengah malam
   - `duty_at(now: datetime, starts, ends, tz) -> tuple[datetime, datetime] | None`: jam kerja yang memuat `now`. Tanpa jam, atau `starts == ends`, hasilnya `(datetime.min, datetime.max)` UTC supaya hitungan tidak terputus tengah malam
   - `zone_hours(zone: Zone) -> tuple[time | None, time | None]`: jam zona, atau jam buka toko jika keduanya kosong
-  - `ZoneOut` dan `ZoneChanges` ditambah tiga isian pengaturan
-  - `GET /internal/zones` → `[{id, path, points}]`, hanya `work_area` di kamera aktif
+  - `ZoneOut` dan `ZoneChanges` ditambah empat isian pengaturan
+  - `GET /internal/zones` → `[{id, path, points, empty_after_seconds}]`, hanya `work_area` di kamera aktif
   - Fixture `make_period(zone, status, started_at, until_at, observed_at=None, source="sample")`
 
 - [ ] **Step 1:** Tulis tes:
@@ -106,7 +106,7 @@ def test_duty_at_jakarta(now, starts, ends, expected): ...
 ```
 
   - `test_zone_hours_follow_store_until_set`
-  - `test_zone_settings`: `alert_after_minutes` 0 dan 121 dijawab 422, 1 dan 120 dijawab 200. Hanya salah satu jam yang terisi dijawab 422 "Isi jam mulai dan jam selesai, atau kosongkan keduanya". Pengaturan untuk `table` dijawab 422 "Pengaturan ini hanya untuk area kerja".
+  - `test_zone_settings`: `alert_after_minutes` 0 dan 121 dijawab 422, 1 dan 120 dijawab 200. `empty_after_seconds` 4 dan 61 dijawab 422, 5 dan 60 dijawab 200. Hanya salah satu jam yang terisi dijawab 422 "Isi jam mulai dan jam selesai, atau kosongkan keduanya". Pengaturan untuk `table` dijawab 422 "Pengaturan ini hanya untuk area kerja".
   - `test_internal_zones`: hanya area kerja di kamera aktif milik toko aktif, dan tanpa token dijawab 401.
   - `test_deleting_zone_keeps_alert`: periodenya hilang, alert tetap ada dengan `subject`.
 - [ ] **Step 2:** `docker compose run --rm backend python -m pytest`. Expected: FAIL (modul `app.duty` belum ada).
@@ -125,23 +125,25 @@ def test_duty_at_jakarta(now, starts, ends, expected): ...
 - Produces:
   - `inside(points: Sequence[tuple[float, float]], x: float, y: float) -> bool`
   - `Period(zone_id: int, status: str, started_ms: int, until_ms: int, observed_ms: int)`, frozen
-  - `WorkArea(zone_id, points).update(t_ms: int, boxes: Sequence[Box]) -> list[Period]`: periode yang berubah, dari yang lama
+  - `WorkArea(zone_id, points, empty_after_ms)`, dengan `empty_after_ms` yang bisa diganti saat berjalan, dan `.update(t_ms: int, boxes: Sequence[Box]) -> list[Period]`: periode yang berubah, dari yang lama
   - `Recorder(connect: Callable[[], Connection], source: str)` dengan `put(periods)`, `flush() -> bool`, dan `forget(zone_id)`
-  - `fetch_zones(backend_url, token) -> dict[str, dict[int, list[tuple[float, float]]]]` per nama aliran
+  - `ZoneConfig(id: int, points: tuple[tuple[float, float], ...], empty_after_ms: int)`, frozen
+  - `fetch_zones(backend_url, token) -> dict[str, list[ZoneConfig]]` per nama aliran
 
-Aturan `WorkArea`, dengan `EMPTY_AFTER_MS = 10_000` dan `GAP_MS = 5_000`:
+Aturan `WorkArea`, dengan `GAP_MS = 5_000`:
 
 | Keadaan | Akibat |
 |---|---|
 | Ada orang | "Terisi" langsung mulai. `until` = frame ini |
-| Tidak ada orang kurang dari 10 detik | Tidak ada status baru. Periode lama hanya memperbarui `observed`, `until` tetap di orang terakhir |
-| Tidak ada orang 10 detik | "Kosong" mulai di `until` periode terisi, atau di frame pertama jika belum ada periode |
+| Tidak ada orang, waktu tunggu belum lewat | Tidak ada status baru. Periode lama hanya memperbarui `observed`, `until` tetap di orang terakhir |
+| Tidak ada orang selama waktu tunggu | "Kosong" mulai di `until` periode terisi, atau di frame pertama jika belum ada periode |
 | "Kosong" lalu ada orang | "Kosong" berakhir tepat di awal "terisi" yang baru |
 | Jarak dari frame sebelumnya lebih dari 5 detik | Semua diulang dari awal, dan celahnya tidak punya periode |
 | Waktu frame mundur atau sama | Frame diabaikan |
 | Titik zona berubah | `WorkArea` baru. Ganti nama tidak berpengaruh |
+| Waktu tunggu berubah | Berlaku mulai frame berikutnya. Periode yang sudah tercatat tidak berubah |
 
-- [ ] **Step 1:** Tulis tes, dengan satu frame per detik:
+- [ ] **Step 1:** Tulis tes, dengan satu frame per detik dan waktu tunggu 10 detik kecuali disebut lain:
 
 ```python
 def test_short_absence_is_not_empty(): ...      # 9 detik tanpa orang: hanya satu periode terisi
@@ -151,7 +153,10 @@ def test_empty_ends_where_occupied_starts(): ...
 def test_gap_restarts_count():                  # kosong 0-60, putus 60-90, kosong lagi
     assert [(p.started_ms, p.until_ms) for p in final] == [(0, 60_000), (90_000, 120_000)]
 def test_gap_of_five_seconds_continues(): ...
-def test_nobody_at_start_is_unknown_for_ten_seconds(): ...
+def test_nobody_at_start_is_unknown_until_wait_passes(): ...
+@pytest.mark.parametrize("wait_s", [5, 60])
+def test_wait_is_configurable(wait_s): ...  # belum kosong 1 detik sebelumnya, kosong tepat pada waktunya
+def test_changing_wait_keeps_period(): ...  # awal periode terisi tidak berubah
 def test_foot_point_decides(): ...              # badan di dalam dan kaki di luar: tidak terisi
 def test_concave_area(): ...
 ```
@@ -273,7 +278,7 @@ Jam memakai zona waktu toko, dan menit dibulatkan ke bawah. Data contoh diawali 
 **Interfaces:**
 - Consumes: endpoint Task 1 dan 3.
 - Produces:
-  - `type Alert`, `type WorkArea`, dan tiga isian pengaturan di `Zone`, semuanya di `api/types.ts`
+  - `type Alert`, `type WorkArea`, dan empat isian pengaturan di `Zone`, semuanya di `api/types.ts`
   - `alertText(alert: Alert, now: Date, timezone: string) -> string`, `endText(alert: Alert, timezone: string) -> string`, `duration(ms: number) -> string` ("9 menit", "1 jam 5 menit")
   - `newAlerts(seen: ReadonlySet<number> | null, open: Alert[]) -> Alert[]`: `null` berarti halaman baru dibuka, dan hasilnya kosong
   - `sound.ts`: `play() -> Promise<boolean>`, `false` jika diblokir browser. Bunyinya dibuat dengan Web Audio, tanpa file
@@ -290,7 +295,7 @@ Jam memakai zona waktu toko, dan menit dibulatkan ke bawah. Data contoh diawali 
   - Menu "Alert" untuk semua peran, dengan jumlah alert yang belum dibaca.
   - Halaman Alert: yang terbuka di atas, lalu riwayat per tanggal dan "Muat lagi".
   - Di Live, garis area kerja dibedakan dengan warna **dan** teks: "Kasir: kosong 3 menit". Di grid, teks hanya tampil untuk area kosong selama jam kerja.
-  - Formulir zona area kerja ditambah "Beri tahu setelah kosong (menit)" dan "Jam kerja", dengan pilihan "Ikuti jam buka toko".
+  - Formulir zona area kerja ditambah "Beri tahu setelah kosong (menit)", "Waktu tunggu (detik)" dengan keterangan "Area baru dianggap kosong setelah tidak ada orang selama ini", dan "Jam kerja", dengan pilihan "Ikuti jam buka toko".
   - Dialog hapus zona dan kamera menyebut riwayat status ikut terhapus.
   - `CREATED` tetap mencakup semua nama buatan tes, dan teardown menghapus `alerts` milik zona, kamera, dan toko buatan tes.
 - [ ] **Step 4:** Jalankan `npm test`, `npm run lint`, `npm run build`, dan `npx playwright test alerts zones`. Expected: PASS.
