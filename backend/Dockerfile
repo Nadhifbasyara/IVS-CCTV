@@ -6,4 +6,4 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 # Log tingkat info memuat alamat WebSocket lengkap, termasuk token mesin analitik.
-CMD ["uvicorn", "--factory", "app.main:create_app", "--log-level", "warning", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --factory app.main:create_app --log-level warning --host 0.0.0.0 --port 8000"]

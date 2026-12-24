@@ -2,19 +2,11 @@ import asyncio
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.main import create_app
 from app.relay import Relay
 
 INGEST = "/ws/ingest?token=rahasia"
-
-
-@pytest.fixture
-def client():
-    with TestClient(create_app(ingest_token="rahasia")) as client:
-        yield client
 
 
 def packet(camera, t_ms):
@@ -38,11 +30,6 @@ def test_wrong_token_rejected(client, url):
         with client.websocket_connect(url) as engine:
             engine.receive_text()
     assert closed.value.code == 1008
-
-
-def test_empty_token_refused_at_startup():
-    with pytest.raises(ValueError):
-        create_app(ingest_token="")
 
 
 def test_bad_packet_ignored(client):

@@ -49,11 +49,32 @@ services:
     volumes:
       - ./engine:/app:ro
 
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ivs
+      POSTGRES_DB: ivs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ivs -d ivs"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   backend:
     build: ./backend
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
+      DATABASE_URL: postgresql+psycopg://ivs:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}@db:5432/ivs
       INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
+      MEDIA_TOKEN: ${MEDIA_TOKEN:?isi MEDIA_TOKEN di .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
     volumes:
       - ./backend:/app:ro
     ports:
@@ -72,4 +93,5 @@ services:
       - 127.0.0.1:5173:5173
 
 volumes:
+  db_data:
   web_modules:

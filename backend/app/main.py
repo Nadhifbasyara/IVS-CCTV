@@ -1,12 +1,13 @@
 import asyncio
 import logging
-import os
 import secrets
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, ValidationError
 
+from app.db import make_engine
 from app.relay import Relay
+from app.settings import Settings, load_settings
 
 log = logging.getLogger("uvicorn.error")
 
@@ -38,12 +39,12 @@ async def _send_queue(ws: WebSocket, queue: asyncio.Queue[str]) -> None:
         await ws.send_text(await queue.get())
 
 
-def create_app(ingest_token: str | None = None) -> FastAPI:
-    token = os.environ.get("INGEST_TOKEN", "") if ingest_token is None else ingest_token
-    if not token:
-        raise ValueError("INGEST_TOKEN belum diisi")
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    token = settings.ingest_token
 
     app = FastAPI(title="IVS Restoran dan Kafe")
+    app.state.engine = make_engine(settings.database_url)
     relay = Relay()
 
     @app.get("/api/health")
