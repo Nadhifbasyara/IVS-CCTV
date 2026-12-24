@@ -87,6 +87,22 @@ button {
   cursor: pointer;
 }
 
+/* Tautan yang tampil sebagai tombol. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--panel);
+  text-decoration: none;
+}
+
+a.button:hover {
+  background: var(--raised);
+}
+
 button:hover:not(:disabled) {
   background: var(--raised);
 }
@@ -363,6 +379,7 @@ button.menu-button,
   }
 
   button,
+  a.button,
   input,
   select {
     min-height: 44px;
@@ -785,7 +802,7 @@ button.menu-button,
 }
 
 @media (max-width: 480px) {
-  .rows .actions button {
+  .rows .actions :is(button, a) {
     padding-inline: 8px;
   }
 }
@@ -864,4 +881,73 @@ dialog::backdrop {
 .check input {
   width: 20px;
   min-height: 20px;
+}
+
+/* Menggambar zona */
+
+.zone-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 1100px) {
+  .zone-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.zone-picture p {
+  margin: 8px 0;
+}
+
+.zone-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.zone-stage.drawing {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.zone-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Zona lain diredupkan supaya yang sedang digambar menonjol. */
+.zone-stage.drawing [data-zone] {
+  opacity: 0.5;
+}
+
+.zone-draft .zone-line {
+  stroke: var(--text);
+}
+
+.zone-point {
+  fill: var(--text);
+  stroke: #000;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.zone-point:focus-visible {
+  outline: none;
+  fill: #000;
+  stroke: var(--text);
+  stroke-width: 4px;
+}
+
+.zone-side {
+  display: grid;
+  gap: 16px;
+}
+
+.zone-side p {
+  margin: 0;
 }

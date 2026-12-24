@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Camera } from '../api/types'
 import { useApi } from '../api/useApi'
@@ -51,6 +52,9 @@ export function CamerasPage() {
             </div>
             <CameraStatus camera={error ? forgetStatus(camera) : camera} />
             <div className="actions">
+              <Link className="button" to={`/pengaturan/kamera/${camera.id}/zona`} aria-label={`Zona ${camera.name}`}>
+                Zona
+              </Link>
               <button aria-label={`Ubah ${camera.name}`} onClick={() => setOpen({ kind: 'edit', camera })}>
                 Ubah
               </button>
@@ -80,7 +84,7 @@ export function CamerasPage() {
             await reload()
           }}
         >
-          <p>Kamera “{open.camera.name}” akan dihapus dan tidak bisa dikembalikan.</p>
+          <p>Kamera “{open.camera.name}” akan dihapus dan tidak bisa dikembalikan. Zona di kamera ini ikut terhapus.</p>
         </DialogForm>
       )}
     </>

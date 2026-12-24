@@ -1,0 +1,270 @@
+import { ArrowLeft } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, ApiError } from '../api/client'
+import type { Camera, Zone, ZoneKind } from '../api/types'
+import { useApi } from '../api/useApi'
+import { DialogForm } from '../components/DialogForm'
+import { FormField } from '../components/FormField'
+import { useSubmit } from '../components/useSubmit'
+import { useTitle } from '../components/useTitle'
+import { captureFrame } from '../live/still'
+import { useSession } from '../session/session'
+import { canFinish, finish, flip, undo, type Draft } from '../zones/draft'
+import { KIND_LABEL } from '../zones/shape'
+import { ZoneEditor } from '../zones/ZoneEditor'
+
+const KINDS = Object.keys(KIND_LABEL) as ZoneKind[]
+
+export function ZonesPage() {
+  const { store } = useSession()
+  const { cameraId } = useParams()
+  const { data: cameras, error } = useApi<Camera[]>(store && `/stores/${store.id}/cameras`)
+  const camera = cameras?.find(({ id }) => id === Number(cameraId))
+  useTitle(store && `Zona ${camera?.name ?? ''} · ${store.name}`)
+
+  if (!store) return <p>Belum ada toko. Tambahkan toko lebih dulu.</p>
+  if (!cameras) return <p>{error ?? 'Memuat kamera…'}</p>
+  if (!camera) {
+    return (
+      <p>
+        Kamera ini tidak ada di {store.name}. <Link to="/pengaturan/kamera">Lihat daftar kamera</Link>
+      </p>
+    )
+  }
+  return <CameraZones key={camera.id} storeId={store.id} camera={camera} />
+}
+
+/** Gambar diam dari kamera. `retake` mengambilnya lagi tanpa membuang gambar yang lama. */
+function useStill(cameraId: number) {
+  const [attempt, setAttempt] = useState(0)
+  const [image, setImage] = useState<HTMLCanvasElement | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(true)
+
+  useEffect(() => {
+    const abort = new AbortController()
+    captureFrame(cameraId, abort.signal)
+      .then((frame) => {
+        if (abort.signal.aborted) return
+        setImage(frame)
+        setBusy(false)
+      })
+      .catch((failure) => {
+        if (abort.signal.aborted) return
+        setError(failure instanceof ApiError ? failure.message : 'Videonya tidak sampai ke perangkat ini')
+        setBusy(false)
+      })
+    return () => abort.abort()
+  }, [cameraId, attempt])
+
+  const retake = () => {
+    setBusy(true)
+    setError(null)
+    setAttempt(attempt + 1)
+  }
+  return { image, error, busy, retake }
+}
+
+type Editing = { id: number | null; name: string; draft: Draft }
+
+function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
+  const { data, error, reload } = useApi<Zone[]>(`/stores/${storeId}/zones`)
+  const still = useStill(camera.id)
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [deleting, setDeleting] = useState<Zone | null>(null)
+  const zones = data?.filter((zone) => zone.camera_id === camera.id)
+
+  const start = (kind: ZoneKind) => setEditing({ id: null, name: '', draft: { kind, points: [], closed: false } })
+  const change = (update: (draft: Draft) => Draft) =>
+    setEditing((current) => current && { ...current, draft: update(current.draft) })
+  const cancel = () => setEditing(null)
+
+  const isEditing = editing !== null
+  useEffect(() => {
+    if (!isEditing) return
+    const onKey = ({ key }: KeyboardEvent) => key === 'Escape' && setEditing(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isEditing])
+
+  const save = async ({ id, name, draft: { kind, points } }: Editing) => {
+    if (id === null) await api('POST', `/cameras/${camera.id}/zones`, { name, kind, points })
+    else await api('PATCH', `/zones/${id}`, { name, points })
+    await reload()
+    setEditing(null)
+  }
+
+  return (
+    <>
+      <Link className="back" to="/pengaturan/kamera">
+        <ArrowLeft size={18} aria-hidden /> Kamera
+      </Link>
+      <div className="page-title">
+        <h1>Zona {camera.name}</h1>
+        {still.image && (
+          <button onClick={still.retake} disabled={still.busy}>
+            Ambil ulang gambar
+          </button>
+        )}
+      </div>
+      <div className="zone-page">
+        <div className="zone-picture">
+          {still.error && (
+            <div className="notice notice-error" role="status">
+              <p>Gambar kamera tidak bisa diambil. {still.error}.</p>
+              {!still.image && (
+                <>
+                  <p>Zona baru belum bisa digambar, tetapi nama zona yang ada tetap bisa diubah.</p>
+                  <button onClick={still.retake}>Coba lagi</button>
+                </>
+              )}
+            </div>
+          )}
+          {!still.image && still.busy && <p className="empty">Mengambil gambar kamera…</p>}
+          {still.image && (
+            <>
+              <ZoneEditor
+                image={still.image}
+                zones={zones?.filter(({ id }) => id !== editing?.id) ?? []}
+                draft={editing?.draft ?? null}
+                onChange={change}
+              />
+              <p role="status">{instruction(editing?.draft ?? null)}</p>
+            </>
+          )}
+        </div>
+        {editing ? (
+          <ZoneForm
+            key={editing.id ?? 'baru'}
+            editing={editing}
+            canDraw={still.image !== null}
+            onName={(name) => setEditing({ ...editing, name })}
+            onDraft={change}
+            onCancel={cancel}
+            onSave={() => save(editing)}
+          />
+        ) : (
+          <section className="zone-side" aria-label="Zona di kamera ini">
+            <h2>Tambah zona</h2>
+            <div className="actions">
+              {KINDS.map((kind) => (
+                <button key={kind} disabled={!still.image || !zones} onClick={() => start(kind)}>
+                  {KIND_LABEL[kind]}
+                </button>
+              ))}
+            </div>
+            {error && <p className="notice notice-error">{error}</p>}
+            {zones?.length === 0 && <p className="muted">Belum ada zona di kamera ini.</p>}
+            <ul className="rows">
+              {zones?.map((zone) => (
+                <li key={zone.id}>
+                  <div>
+                    <strong>{zone.name}</strong>
+                    <div className="muted">{KIND_LABEL[zone.kind]}</div>
+                  </div>
+                  <div className="actions">
+                    <button
+                      aria-label={`Ubah ${zone.name}`}
+                      onClick={() => {
+                        const { id, name, kind, points } = zone
+                        setEditing({ id, name, draft: { kind, points, closed: true } })
+                      }}
+                    >
+                      Ubah
+                    </button>
+                    <button className="danger" aria-label={`Hapus ${zone.name}`} onClick={() => setDeleting(zone)}>
+                      Hapus
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      {deleting && (
+        <DialogForm
+          title="Hapus zona"
+          submitLabel="Hapus zona"
+          danger
+          onClose={() => setDeleting(null)}
+          onSubmit={async () => {
+            await api('DELETE', `/zones/${deleting.id}`)
+            await reload()
+          }}
+        >
+          <p>Zona “{deleting.name}” akan dihapus dan tidak bisa dikembalikan.</p>
+        </DialogForm>
+      )}
+    </>
+  )
+}
+
+function instruction(draft: Draft | null): string {
+  if (!draft) return 'Pilih jenis zona untuk mulai menggambar.'
+  if (draft.closed) return 'Geser titiknya untuk merapikan, lalu simpan.'
+  if (draft.kind === 'door') return 'Klik kedua ujung pintu.'
+  return 'Klik tiap sudut area. Klik titik pertama atau “Selesai” untuk menutupnya.'
+}
+
+type FormProps = {
+  editing: Editing
+  canDraw: boolean
+  onName: (name: string) => void
+  onDraft: (update: (draft: Draft) => Draft) => void
+  onCancel: () => void
+  onSave: () => Promise<void>
+}
+
+function ZoneForm({ editing: { id, name, draft }, canDraw, onName, onDraft, onCancel, onSave }: FormProps) {
+  const form = useSubmit(onSave)
+  const label = KIND_LABEL[draft.kind]
+  return (
+    <form className="zone-side panel" onSubmit={form.onSubmit}>
+      <h2>{id === null ? `${label} baru` : `Ubah ${label.toLowerCase()}`}</h2>
+      {form.error && (
+        <p className="notice notice-error" role="alert">
+          {form.error}
+        </p>
+      )}
+      {draft.kind === 'work_area' && (
+        <p className="muted">Gambar di area yang hanya dilalui pegawai, misalnya di belakang meja kasir.</p>
+      )}
+      {draft.kind === 'door' && <p className="muted">Panah menunjuk ke arah masuk.</p>}
+      <FormField label="Nama" value={name} onChange={onName} maxLength={100} autoComplete="off" required />
+      {canDraw && (
+        <div className="actions">
+          {draft.kind !== 'door' && !draft.closed && (
+            <button type="button" disabled={!canFinish(draft)} onClick={() => onDraft(finish)}>
+              Selesai
+            </button>
+          )}
+          {!draft.closed && (
+            <button type="button" disabled={draft.points.length === 0} onClick={() => onDraft(undo)}>
+              Hapus titik terakhir
+            </button>
+          )}
+          {draft.kind === 'door' && draft.closed && (
+            <button type="button" onClick={() => onDraft(flip)}>
+              Balik arah
+            </button>
+          )}
+          {draft.closed && (
+            <button type="button" onClick={() => onDraft((current) => ({ ...current, points: [], closed: false }))}>
+              Gambar ulang
+            </button>
+          )}
+        </div>
+      )}
+      <div className="actions">
+        <button type="button" onClick={onCancel}>
+          Batal
+        </button>
+        <button className="primary" disabled={form.busy || !draft.closed}>
+          Simpan
+        </button>
+      </div>
+    </form>
+  )
+}

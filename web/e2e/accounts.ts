@@ -16,21 +16,30 @@ export async function loginAs(page: Page, username: Account | (string & {}), pas
   return response.json()
 }
 
-export async function createEmployee(page: Page, storeId: number, password = 'sandi-pegawai') {
-  const username = unique('pegawai')
+export async function createAccount(page: Page, storeId: number, role: 'admin' | 'employee', password = 'sandi-pegawai') {
+  const username = unique(role === 'admin' ? 'admin' : 'pegawai')
   const response = await page.request.post(`/api/stores/${storeId}/users`, {
-    data: { name: username, username, password, role: 'employee' },
+    data: { name: username, username, password, role },
   })
   expect(response.status()).toBe(201)
   return { id: (await response.json()).id as number, username, password }
 }
 
-/** Pegawai baru di Toko A membuka satu kamera lewat menu, seperti pengguna. */
-export async function openCamera(page: Page, name: string) {
+export const createEmployee = (page: Page, storeId: number) => createAccount(page, storeId, 'employee')
+
+/** Membuat akun lewat `super` lalu masuk sebagai akun itu. Mengembalikan ID tokonya. */
+export async function loginNew(page: Page, role: 'admin' | 'employee', storeName = 'Toko A') {
   await loginAs(page, 'super')
   const stores: { id: number; name: string }[] = await (await page.request.get('/api/stores')).json()
-  const employee = await createEmployee(page, stores.find((store) => store.name === 'Toko A')!.id)
-  await loginAs(page, employee.username, employee.password)
+  const storeId = stores.find((store) => store.name === storeName)!.id
+  const account = await createAccount(page, storeId, role)
+  await loginAs(page, account.username, account.password)
+  return { ...account, storeId }
+}
+
+/** Pegawai baru di Toko A membuka satu kamera lewat menu, seperti pengguna. */
+export async function openCamera(page: Page, name: string) {
+  await loginNew(page, 'employee')
   await page.goto('/live')
   await page.getByRole('link', { name: `Perbesar ${name}` }).click()
   await expect(page).toHaveURL(/\/live\/\d+$/)

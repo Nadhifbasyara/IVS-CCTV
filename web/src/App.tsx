@@ -7,6 +7,7 @@ import { LivePage } from './pages/LivePage'
 import { LoginPage } from './pages/LoginPage'
 import { StoresPage } from './pages/StoresPage'
 import { UsersPage } from './pages/UsersPage'
+import { ZonesPage } from './pages/ZonesPage'
 import { SessionProvider } from './session/SessionProvider'
 
 export default function App() {
@@ -18,6 +19,7 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/live/:cameraId?" element={<LivePage />} />
             <Route path="/pengaturan/kamera" element={<Only roles={['superadmin', 'admin']}><CamerasPage /></Only>} />
+            <Route path="/pengaturan/kamera/:cameraId/zona" element={<Only roles={['superadmin', 'admin']}><ZonesPage /></Only>} />
             <Route path="/pengaturan/pengguna" element={<Only roles={['superadmin', 'admin']}><UsersPage /></Only>} />
             <Route path="/toko" element={<Only roles={['superadmin']}><StoresPage /></Only>} />
             <Route path="/akun" element={<AccountPage />} />
