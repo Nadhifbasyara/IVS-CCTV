@@ -3,10 +3,13 @@ import logging
 import secrets
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ValidationError
 
 from app.db import make_engine
+from app.fields import validation_error
 from app.relay import Relay
+from app.routes import auth
 from app.settings import Settings, load_settings
 
 log = logging.getLogger("uvicorn.error")
@@ -44,7 +47,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     token = settings.ingest_token
 
     app = FastAPI(title="IVS Restoran dan Kafe")
+    app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
+    app.add_exception_handler(RequestValidationError, validation_error)
+    app.include_router(auth.router)
     relay = Relay()
 
     @app.get("/api/health")
