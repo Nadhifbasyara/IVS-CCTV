@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.access import end_sessions
 from app.db import make_engine, open_session
-from app.models import Camera, Role, Store, User
+from app.models import Camera, Role, Store, User, Zone, ZoneKind
 from app.security import hash_password
 from app.settings import Settings, load_settings
 
@@ -36,8 +36,16 @@ def create_superadmin(db: Session, username: str, name: str, password: str) -> N
     db.commit()
 
 
+# Letaknya mengikuti orang buatan di engine/ivs_engine/sample.py.
+SAMPLE_ZONES = (
+    ("Pintu depan", ZoneKind.door, [[0.17, 0.70], [0.17, 0.92]]),
+    ("Meja 1", ZoneKind.table, [[0.35, 0.55], [0.60, 0.55], [0.60, 0.75], [0.35, 0.75]]),
+    ("Kasir", ZoneKind.work_area, [[0.68, 0.75], [0.92, 0.75], [0.92, 0.95], [0.68, 0.95]]),
+)
+
+
 def seed_sample(db: Session, settings: Settings, password: str) -> None:
-    """Dua toko, empat akun, dan tiga kamera contoh. Aman dijalankan berulang."""
+    """Dua toko, empat akun, tiga kamera, dan tiga zona contoh. Aman dijalankan berulang."""
     if settings.cookie_secure:
         raise ValueError("Data contoh hanya untuk laptop")
     if len(password) < 8:
@@ -73,6 +81,12 @@ def seed_sample(db: Session, settings: Settings, password: str) -> None:
     ):
         camera = get_or_new(Camera, store_id=stores[store].id, name=name)
         camera.rtsp_url, camera.enabled = f"{source}/test/{stream}", True
+    db.flush()
+
+    dining = db.scalars(select(Camera).filter_by(store_id=stores["Toko A"].id, name="Area Makan")).one()
+    for name, kind, points in SAMPLE_ZONES:
+        if db.scalar(select(Zone).filter_by(store_id=dining.store_id, name=name)) is None:
+            db.add(Zone(store_id=dining.store_id, camera_id=dining.id, name=name, kind=kind, points=points))
     db.commit()
 
 

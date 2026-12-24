@@ -16,10 +16,11 @@ from app import security
 from app.db import make_engine
 from app.main import create_app
 from app.media import MediaServerError
-from app.models import Base, Camera, Role, Store, User
+from app.models import Base, Camera, Role, Store, User, Zone, ZoneKind
 from app.settings import Settings
 
 TEST_DB = "ivs_test"
+SQUARE = [(0.1, 0.1), (0.4, 0.1), (0.4, 0.4), (0.1, 0.4)]
 
 # Hash murah supaya tes cepat. Hash di aplikasi tetap memakai pengaturan bawaan.
 security._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
@@ -168,5 +169,19 @@ def make_camera(db):
         db.add(camera)
         db.commit()
         return camera
+
+    return make
+
+
+@pytest.fixture
+def make_zone(db):
+    number = itertools.count(1)
+
+    def make(camera, name=None, kind=ZoneKind.table, points=SQUARE):
+        name = name or f"Zona {next(number)}"
+        zone = Zone(store_id=camera.store_id, camera_id=camera.id, name=name, kind=kind, points=points)
+        db.add(zone)
+        db.commit()
+        return zone
 
     return make

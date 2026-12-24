@@ -2,6 +2,7 @@ import enum
 from datetime import datetime, time
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, MetaData, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, validates
 
 
@@ -98,3 +99,27 @@ class Camera(Base):
     def path(self) -> str:
         """Nama aliran di MediaMTX."""
         return f"cam-{self.id}"
+
+
+class ZoneKind(enum.StrEnum):
+    door = "door"
+    table = "table"
+    queue = "queue"
+    work_area = "work_area"
+
+
+class Zone(Base):
+    __tablename__ = "zones"
+    __table_args__ = (UniqueConstraint("store_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Selalu sama dengan toko kameranya. Disimpan supaya nama zona unik per toko.
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"))
+    camera_id: Mapped[int] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    kind: Mapped[ZoneKind]
+    # Titik [x, y] bernilai 0-1. Aturan bentuknya ada di zones.py.
+    points: Mapped[list[list[float]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    camera: Mapped[Camera] = relationship()

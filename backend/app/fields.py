@@ -21,6 +21,8 @@ LABELS = {
     "opens_at": "Jam buka",
     "closes_at": "Jam tutup",
     "timezone": "Zona waktu",
+    "kind": "Jenis zona",
+    "points": "Titik zona",
 }
 
 
@@ -54,8 +56,8 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 async def validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
     """Jawaban bawaan FastAPI memuat ulang isian pengguna, termasuk kata sandi."""
     first = error.errors()[0]
-    field = str(first["loc"][-1])
-    label = LABELS.get(field, "Isian")
+    # Isian berupa daftar, misalnya titik zona, menyebut nomor urut di ujung `loc`.
+    label = next((LABELS[part] for part in reversed(first["loc"]) if part in LABELS), "Isian")
     if first["type"] == "value_error":
         detail = str(first["ctx"]["error"])
     elif first["type"] in ("missing", "string_too_short"):

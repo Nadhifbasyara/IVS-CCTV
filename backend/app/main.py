@@ -12,7 +12,7 @@ from app.db import make_engine, open_session
 from app.fields import validation_error
 from app.media import MediaMtx, MediaServer, reconcile
 from app.relay import Relay
-from app.routes import auth, cameras, internal, live, stores, users
+from app.routes import auth, cameras, internal, live, stores, users, zones
 from app.settings import Settings, load_settings
 from app.viewers import Viewers
 
@@ -65,7 +65,7 @@ def create_app(
     app.state.viewers = viewers
     app.state.analytics = AnalyticsStatus()
     app.add_exception_handler(RequestValidationError, validation_error)
-    for module in (auth, stores, users, cameras, live, internal):
+    for module in (auth, stores, users, cameras, zones, live, internal):
         app.include_router(module.router)
 
     @app.get("/api/health")

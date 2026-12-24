@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import Db
-from app.models import Camera, LoginSession, Role, Store, User
+from app.models import Camera, LoginSession, Role, Store, User, Zone
 from app.security import hash_token
 
 SESSION_COOKIE = "ivs_session"
@@ -87,6 +87,14 @@ def get_camera(db: Session, user: User, camera_id: int, *, manage: bool) -> Came
         raise not_found()
     check_store(user, camera.store_id, manage=manage)
     return camera
+
+
+def get_zone(db: Session, user: User, zone_id: int, *, manage: bool) -> Zone:
+    zone = db.get(Zone, zone_id)
+    if zone is None:
+        raise not_found()
+    check_store(user, zone.store_id, manage=manage)
+    return zone
 
 
 def may_watch(db: Session, token_hash: str, camera_id: int) -> bool:

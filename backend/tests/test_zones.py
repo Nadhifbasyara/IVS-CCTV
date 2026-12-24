@@ -1,0 +1,118 @@
+import json
+
+import pytest
+
+from app.models import Role, Zone, ZoneKind
+from app.zones import check_shape
+from tests.conftest import SQUARE
+from tests.helpers import login_as
+
+LINE = [(0.1, 0.5), (0.9, 0.5)]
+
+
+@pytest.mark.parametrize("kind, points, message", [
+    ("door", LINE, None),
+    ("table", SQUARE, None),
+    ("table", [(0.1, 0.1), (0.5, 0.1), (0.3, 0.2), (0.5, 0.5), (0.1, 0.5)], None),  # cekung
+    ("door", SQUARE, "2 titik"),
+    ("door", [(0.5, 0.5), (0.51, 0.5)], "terlalu berdekatan"),
+    ("table", SQUARE[:2], "3 sampai 20"),
+    ("table", [(i / 21, (i / 21) ** 2) for i in range(21)], "3 sampai 20"),
+    ("table", [SQUARE[0], *SQUARE], "terlalu berdekatan"),
+    ("table", [*SQUARE, SQUARE[0]], "terlalu berdekatan"),
+    ("table", [(0.1, 0.1), (0.4, 0.4), (0.4, 0.1), (0.1, 0.4)], "saling memotong"),
+    # Sudut keempat menyentuh sisi pertama.
+    ("table", [(0.1, 0.1), (0.5, 0.1), (0.5, 0.5), (0.3, 0.1), (0.1, 0.5)], "saling memotong"),
+    ("table", [(0.1, 0.1), (0.3, 0.1), (0.2, 0.101)], "terlalu kecil"),
+])
+def test_check_shape(kind, points, message):
+    if message is None:
+        check_shape(ZoneKind(kind), points)
+    else:
+        with pytest.raises(ValueError, match=message):
+            check_shape(ZoneKind(kind), points)
+
+
+@pytest.fixture
+def shop(client, db, make_store, make_user, make_camera):
+    """Toko dengan satu kamera, dan adminnya sudah masuk."""
+    store = make_store()
+    login_as(client, db, make_user(Role.admin, store))
+    return store, make_camera(store)
+
+
+def body(**changes):
+    return {"name": "Meja 1", "kind": "table", "points": SQUARE, **changes}
+
+
+@pytest.mark.parametrize("bad", [-0.01, 1.01, float("nan")])
+def test_points_outside_image_rejected(client, shop, bad):
+    _, camera = shop
+    content = json.dumps(body(points=[(bad, 0.1), *SQUARE[1:]]))
+    response = client.post(
+        f"/api/cameras/{camera.id}/zones", content=content, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Titik zona tidak valid"
+
+
+def test_bad_shape_message_reaches_user(client, shop):
+    _, camera = shop
+    response = client.post(f"/api/cameras/{camera.id}/zones", json=body(kind="door"))
+    assert (response.status_code, response.json()["detail"]) == (422, "Pintu harus berupa garis dengan 2 titik")
+
+
+@pytest.mark.parametrize("role, own, read, write", [
+    (Role.superadmin, False, 200, None),
+    (Role.admin, True, 200, None),
+    (Role.employee, True, 200, 403),
+    (Role.admin, False, 404, 404),
+    (Role.employee, False, 404, 404),
+])
+def test_zone_roles(client, db, make_store, make_user, make_camera, make_zone, role, own, read, write):
+    store, other = make_store(), make_store()
+    camera = make_camera(store)
+    zone = make_zone(camera)
+    home = None if role is Role.superadmin else store if own else other
+    login_as(client, db, make_user(role, home))
+    assert client.get(f"/api/stores/{store.id}/zones").status_code == read
+    assert client.post(f"/api/cameras/{camera.id}/zones", json=body(name="Baru")).status_code == (write or 201)
+    assert client.patch(f"/api/zones/{zone.id}", json={"name": "Lain"}).status_code == (write or 200)
+    assert client.delete(f"/api/zones/{zone.id}").status_code == (write or 204)
+
+
+def test_zone_list_covers_only_that_store(client, shop, make_store, make_camera, make_zone):
+    store, camera = shop
+    zone = make_zone(camera, name="Meja 1")
+    make_zone(make_camera(make_store()))
+    assert client.get(f"/api/stores/{store.id}/zones").json() == [
+        {"id": zone.id, "camera_id": camera.id, "name": "Meja 1", "kind": "table", "points": [list(p) for p in SQUARE]}
+    ]
+
+
+def test_zone_name_unique_per_store(client, shop, make_store, make_camera, make_zone):
+    store, camera = shop
+    make_zone(make_camera(make_store()), name="Meja 1")
+    assert client.post(f"/api/cameras/{camera.id}/zones", json=body()).status_code == 201
+    response = client.post(f"/api/cameras/{make_camera(store).id}/zones", json=body())
+    assert (response.status_code, response.json()["detail"]) == (409, "Nama zona sudah dipakai di toko ini")
+
+
+def test_patch_checks_shape_against_stored_kind(client, db, shop, make_zone):
+    zone = make_zone(shop[1], kind=ZoneKind.door, points=LINE)
+    assert client.patch(f"/api/zones/{zone.id}", json={"points": SQUARE}).status_code == 422
+    db.refresh(zone)
+    assert zone.points == [list(p) for p in LINE]
+    moved = [[0.2, 0.5], [0.8, 0.5]]
+    assert client.patch(f"/api/zones/{zone.id}", json={"points": moved}).json()["points"] == moved
+
+
+def test_kind_cannot_change(client, shop, make_zone):
+    response = client.patch(f"/api/zones/{make_zone(shop[1]).id}", json={"kind": "queue"})
+    assert (response.status_code, response.json()["detail"]) == (422, "Jenis zona tidak bisa diganti")
+
+
+def test_deleting_camera_deletes_zones(client, db, shop, make_zone):
+    make_zone(shop[1])
+    assert client.delete(f"/api/cameras/{shop[1].id}").status_code == 204
+    assert db.query(Zone).count() == 0
