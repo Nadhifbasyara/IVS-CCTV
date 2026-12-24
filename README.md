@@ -17,3 +17,16 @@ Perlu Docker Desktop, Node.js, dan Google Chrome.
 
 3. Jalankan `docker compose up -d`.
 4. Buka <http://localhost:5173/?camera=marker> atau <http://localhost:5173/?camera=resto1>.
+
+## Menjalankan tes
+
+```
+docker compose run --rm --no-deps engine python3 -m pytest
+docker compose run --rm --no-deps backend python -m pytest
+cd web
+npm ci
+npm test            # tes unit
+npm run e2e         # tes di Chrome, perlu `docker compose up -d`, sekitar 4 menit
+```
+
+Tes `reconnect` mematikan lalu menyalakan lagi layanan `publisher-marker`.
