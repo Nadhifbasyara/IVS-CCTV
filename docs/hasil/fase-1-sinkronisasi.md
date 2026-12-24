@@ -17,7 +17,9 @@ Kedua mode diukur bersamaan di dua browser.
 | `exact` (nomor RTP) | 749 | 0 ms | 0 ms | 0 ms | 0 ms | 0% |
 | `fixed` (jeda tetap 400 ms) | 751 | 70 ms | 70 ms | 70 ms | 130 ms | 0% |
 
-Target p90 ≤ 300 ms tercapai. Selisih 0 ms berarti kotak digambar di frame yang sama dengan frame yang dideteksi. Ini **bukan** jeda video dari kamera ke layar, yang belum diukur.
+Target p90 ≤ 300 ms tercapai. Selisih 0 ms berarti kotak yang dipilih untuk sebuah frame berasal dari deteksi pada frame yang sama. Ini **bukan** jeda video dari kamera ke layar, yang belum diukur.
+
+**Batas pengukuran:** yang dibandingkan adalah isi frame dan kotak yang dipilih program, bukan gambar akhir di layar. Pada satu dari empat tangkapan layar tanggal 2026-12-24, kotak terlihat tertinggal satu frame (sekitar 67 ms). Kemungkinan video dan canvas tidak selalu diperbarui browser pada saat yang sama, atau itu akibat proses tangkapan layar. Penyebab dan seringnya belum diukur.
 
 **Pemeriksaan pengukur:** dengan `DEBUG_OFFSET_MS=500`, selisih terbaca 470 ms dan tes gagal, sesuai harapan. Hasilnya bukan tepat 500 ms karena jarak antar frame 67 ms.
 
