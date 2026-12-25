@@ -34,6 +34,17 @@ Tanpa data contoh, buat superadmin pertama dengan perintah berikut. Perintah yan
 docker compose exec backend python -m app.cli create-superadmin USERNAME "Nama Lengkap"
 ```
 
+## Menyiapkan Telegram
+
+Tanpa langkah ini, alert hanya tampil di website.
+
+1. Di Telegram, buka [@BotFather](https://t.me/BotFather), kirim `/newbot`, lalu ikuti petunjuknya.
+2. Salin token yang diberikan ke `TELEGRAM_BOT_TOKEN` di `.env`. Jangan kirim token lewat chat, karena siapa pun yang memilikinya bisa memakai bot itu.
+3. Jalankan `docker compose up -d backend`.
+4. Di website, buka **Akun**, tekan **Hubungkan Telegram**, lalu tekan **Start** di Telegram.
+
+Admin langsung menerima alert tokonya. Superadmin dan pegawai perlu menyalakan "Kirim alert ke Telegram" lebih dulu.
+
 ## Menjalankan tes
 
 ```
@@ -42,7 +53,7 @@ docker compose run --rm backend python -m pytest
 cd web
 npm ci
 npm test            # tes unit
-npm run e2e         # tes di Chrome, perlu data contoh, sekitar 4 menit
+npm run e2e         # tes di Chrome, perlu data contoh, sekitar 7 menit
 ```
 
-Tes di Chrome memakai layanan yang sedang berjalan, dan membuat akunnya sendiri lewat `super`. `reconnect` mematikan sebentar layanan `publisher-marker`, dan `measure-sync` memulai ulang `engine`, jadi jangan jalankan tesnya secara paralel. Data yang dibuat tes dihapus di akhir.
+Tes di Chrome memakai layanan yang sedang berjalan, dan membuat akunnya sendiri lewat `super`. `reconnect` mematikan sebentar layanan `publisher-marker`, sedangkan `measure-sync` dan satu tes di `alerts` memulai ulang `engine`, jadi jangan jalankan tesnya secara paralel. Data yang dibuat tes dihapus di akhir.
