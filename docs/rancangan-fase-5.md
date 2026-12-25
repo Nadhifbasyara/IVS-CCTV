@@ -61,7 +61,7 @@ Status bisa berubah setelah perilakunya jelas. Kunjungan yang sudah lewat ikut d
 | Lama di meja | Pelanggan pertama masuk zona meja | Pelanggan terakhir pergi |
 
 - **Meja terisi** setelah ada pelanggan menetap 30 detik, supaya orang lewat tidak dihitung. Waktunya tetap dihitung sejak pelanggan itu masuk.
-- **Meja selesai** setelah kosong 60 detik.
+- **Meja selesai** setelah kosong 30 detik (diputuskan Nadhif).
 - **Kunjungan** adalah pelayan yang berada di dekat meja minimal 5 detik. "Dekat" berarti di dalam zona meja atau sedikit di luarnya, karena pelayan berdiri di samping meja.
 - **Mengantar** adalah kunjungan pertama yang berjarak minimal 3 menit dari akhir kunjungan sebelumnya. Kunjungan yang lebih rapat dianggap masih proses memesan, misalnya memberi menu lalu kembali mencatat.
 - Kunjungan yang belum yakin tidak dipakai menghitung, tetapi jumlahnya ditampilkan.

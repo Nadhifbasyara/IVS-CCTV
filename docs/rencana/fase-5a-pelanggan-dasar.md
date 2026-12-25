@@ -18,7 +18,7 @@ Lihat [README](README.md#global-constraints) dan [Fase 4](fase-4-area-kerja-dan-
 - Deteksi orang dijalankan satu kali per frame untuk semua modul.
 - Pelacakan memakai ByteTrack di sisi Python, bukan `nvtracker`.
 - Posisi orang adalah titik tengah bawah kotaknya, `(x + w/2, y + h)`.
-- Meja terisi setelah ada orang menetap 30 detik, dihitung sejak orang itu masuk. Meja selesai setelah kosong 60 detik.
+- Meja terisi setelah ada orang menetap 30 detik, dihitung sejak orang itu masuk. Meja selesai setelah kosong 30 detik.
 - Kamera terputus lebih dari 5 detik (`GAP_MS`) membuat pengukuran yang berjalan "tidak lengkap". Yang tidak lengkap tidak masuk rata-rata, tetapi jumlahnya ditampilkan.
 - Waktu yang tidak teramati ditampilkan sebagai "tidak ada data", tidak pernah 0.
 - Re-ID hanya mencocokkan di dalam satu kamera dan satu hari. Cirinya dihapus setelah hari berganti. Gambar orang tidak pernah disimpan atau dicatat di log.
@@ -34,7 +34,7 @@ Nilai di bawah dipakai kecuali kamu mengubahnya.
 | Halaman pertama setelah login | Ringkasan, untuk semua peran. Halaman Pelanggan hanya untuk admin dan superadmin |
 | Pengunjung | Orang yang melewati garis pintu ke arah masuk. Yang sudah masuk hari itu di kamera yang sama dicatat "kembali" dan tidak dihitung lagi |
 | Pegawai ikut terhitung | Ya, sampai pelayan bisa dikenali di 5B. Halaman Pelanggan memberi tahu hal ini |
-| Lama di meja | Per rombongan, bukan per orang. Dua rombongan yang berganti dalam kurang dari 60 detik tercatat sebagai satu |
+| Lama di meja | Per rombongan, bukan per orang. Dua rombongan yang berganti dalam kurang dari 30 detik tercatat sebagai satu. Sebaliknya, meja yang kosong lebih dari 30 detik lalu diduduki lagi oleh orang yang sama tercatat sebagai dua |
 | Lama antre | Per orang. Yang berada di zona kurang dari 10 detik dianggap lewat. Hilang sampai 5 detik masih dianggap sama |
 | Angka "rata-rata" | Memakai nilai tengah (median), supaya satu pelanggan yang sangat lama tidak menggeser hasil |
 | Alert antrean | Batas per zona 2-50 orang (bawaan 5), muncul setelah sebanyak itu mengantre bersama selama 30 detik, hanya pada jam buka toko. Ikut terkirim ke Telegram |
@@ -148,7 +148,7 @@ Nilai di bawah dipakai kecuali kamu mengubahnya.
 - Consumes: `Frame`, `Track`, `Crossing`, `Visit`, `CameraHourRow`, `inside`, `GAP_MS`.
 - Produces:
   - `Door(zone: ZoneConfig).update(frame) -> list[Crossing]`
-  - `TableVisits(zone).update(frame) -> list[Visit]`, dengan `SETTLE_MS = 30_000` dan `LEAVE_MS = 60_000`
+  - `TableVisits(zone).update(frame) -> list[Visit]`, dengan `SETTLE_MS = 30_000` dan `LEAVE_MS = 30_000`
   - `QueueVisits(zone).update(frame) -> list[Visit]`, dengan `MIN_QUEUE_MS = 10_000` dan `LOST_MS = 5_000`
   - `Heatmap(run: str).update(frame) -> list[CameraHourRow]`
   - `sample_tracks(path: str, t_ms: int) -> tuple[Track, ...]`, menggantikan `sample_boxes`
@@ -179,7 +179,7 @@ def test_door_from_top_to_bottom(path, expected): ...  # garis (0.5, 0.2)-(0.5, 
 - [ ] **Step 2:** Tulis tes kunjungan dan heatmap:
   - `test_table_counts_from_first_seen`: duduk pada detik 100, catatan pertama keluar pada detik 130 dengan `started_at` = 100.
   - `test_passer_by_is_not_a_visit`: 29 detik di zona meja, tanpa catatan.
-  - `test_table_survives_id_change`, dan `test_table_ends_after_60_seconds_empty`: `until_at` adalah saat orang terakhir terlihat, bukan 60 detik sesudahnya.
+  - `test_table_survives_id_change`, dan `test_table_ends_after_30_seconds_empty`: kosong 29 detik masih satu kunjungan, 30 detik selesai. `until_at` adalah saat orang terakhir terlihat, bukan 30 detik sesudahnya.
   - `test_two_people_in_queue_are_two_visits`, `test_queue_under_10_seconds_ignored`, `test_queue_continues_when_person_known`.
   - `test_gap_makes_incomplete`: untuk meja dan antrean. Setelah celah, pengukuran baru mulai dari nol.
   - `test_heatmap_same_at_5_and_15_fps`: selisih jumlah detiknya paling banyak 2%.
