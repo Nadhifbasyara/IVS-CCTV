@@ -229,12 +229,17 @@ def test_deactivated_store_is_disconnected(client, db, media, store, camera, emp
 
 
 def test_internal_endpoints_need_token(client, make_store, make_camera):
-    camera = make_camera(make_store())
+    camera = make_camera(make_store(timezone="Asia/Jayapura"), modules=["pegawai"])
     make_camera(make_store(), enabled=False)
     assert client.get("/internal/cameras").status_code == 401
     assert client.get("/internal/cameras", headers={"Authorization": "Bearer salah"}).status_code == 401
     assert client.get("/internal/cameras", headers=INGEST).json() == [
-        {"path": camera.path, "rtsp_url": f"rtsp://mediamtx:8554/{camera.path}"}
+        {
+            "path": camera.path,
+            "rtsp_url": f"rtsp://mediamtx:8554/{camera.path}",
+            "modules": ["pegawai"],
+            "timezone": "Asia/Jayapura",
+        }
     ]
     assert closed_code(client, "/internal/ingest") == 1008
     assert closed_code(client, "/internal/ingest", headers={"Authorization": "Bearer salah"}) == 1008

@@ -16,7 +16,22 @@ from app import security
 from app.db import make_engine
 from app.main import create_app
 from app.media import MediaServerError
-from app.models import AreaStatus, Base, Camera, Role, Store, User, WorkAreaPeriod, Zone, ZoneKind
+from app.models import (
+    AreaStatus,
+    Base,
+    Camera,
+    CameraHour,
+    Direction,
+    DoorCrossing,
+    Role,
+    Store,
+    User,
+    VisitState,
+    WorkAreaPeriod,
+    Zone,
+    ZoneKind,
+    ZoneVisit,
+)
 from app.settings import Settings
 
 # Bisa diganti supaya beberapa bagian tes berjalan bersamaan tanpa berbagi database.
@@ -231,5 +246,64 @@ def make_period(db):
         db.add(period)
         db.commit()
         return period
+
+    return make
+
+
+@pytest.fixture
+def make_visit(db):
+    def make(zone, started_at, until_at, state="done", person=0, observed_at=None, source="sample"):
+        visit = ZoneVisit(
+            zone_id=zone.id,
+            source=source,
+            person=person,
+            started_at=started_at,
+            until_at=until_at,
+            observed_at=observed_at or until_at,
+            state=VisitState(state),
+        )
+        db.add(visit)
+        db.commit()
+        return visit
+
+    return make
+
+
+@pytest.fixture
+def make_crossing(db):
+    number = itertools.count(1)
+
+    def make(zone, at, direction="in", returning=False, source="sample"):
+        crossing = DoorCrossing(
+            zone_id=zone.id,
+            source=source,
+            track_id=next(number),
+            at=at,
+            direction=Direction(direction),
+            returning=returning,
+        )
+        db.add(crossing)
+        db.commit()
+        return crossing
+
+    return make
+
+
+@pytest.fixture
+def make_hour(db):
+    number = itertools.count(1)
+
+    def make(camera, hour, observed_seconds=3600, cells=None, source="sample"):
+        row = CameraHour(
+            camera_id=camera.id,
+            source=source,
+            hour=hour,
+            run=f"uji-{next(number)}",
+            observed_seconds=observed_seconds,
+            cells=cells or [0.0] * 576,
+        )
+        db.add(row)
+        db.commit()
+        return row
 
     return make

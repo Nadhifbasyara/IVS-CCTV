@@ -25,7 +25,14 @@ def add(client, store, name="Kasir", rtsp_url=SECRET_URL):
 def test_password_with_encoded_characters_kept(client, media, store, admin):
     created = add(client, store)
     assert created.status_code == 201
-    assert created.json() == {"id": 1, "name": "Kasir", "host": "192.168.1.10", "enabled": True, "status": "offline"}
+    assert created.json() == {
+        "id": 1,
+        "name": "Kasir",
+        "host": "192.168.1.10",
+        "enabled": True,
+        "status": "offline",
+        "modules": ["pelanggan", "pegawai"],
+    }
     assert media.paths == {"cam-1": SECRET_URL}
 
 
@@ -105,3 +112,20 @@ def test_camera_saved_when_media_server_down(client, media, store, admin):
     media.down = True
     created = add(client, store)
     assert (created.status_code, created.json()["status"]) == (201, "unknown")
+
+
+@pytest.mark.parametrize("modules, saved", [
+    (["pelanggan"], ["pelanggan"]),
+    ([], []),
+    (["pegawai", "pelanggan", "pegawai"], ["pelanggan", "pegawai"]),
+])
+def test_camera_modules(client, store, admin, modules, saved):
+    add(client, store)
+    assert client.patch("/api/cameras/1", json={"modules": modules}).json()["modules"] == saved
+    assert client.get(f"/api/stores/{store.id}/cameras").json()[0]["modules"] == saved
+
+
+def test_unknown_camera_module(client, store, admin):
+    add(client, store)
+    response = client.patch("/api/cameras/1", json={"modules": ["pelanggan", "lain"]})
+    assert (response.status_code, response.json()["detail"]) == (422, "Modul tidak dikenal")

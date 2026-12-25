@@ -1,7 +1,18 @@
 import enum
-from datetime import datetime, time
+from datetime import date, datetime, time
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, MetaData, UniqueConstraint, func, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    MetaData,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, validates
 
@@ -85,6 +96,10 @@ class LoginAttempt(Base):
     at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+# Modul analitik yang bisa dinyalakan per kamera, dalam urutan tampil.
+MODULES = ("pelanggan", "pegawai")
+
+
 class Camera(Base):
     __tablename__ = "cameras"
     __table_args__ = (UniqueConstraint("store_id", "name"),)
@@ -95,6 +110,9 @@ class Camera(Base):
     # Memuat sandi kamera. Tidak boleh ada di jawaban API, pesan error, atau log.
     rtsp_url: Mapped[str]
     enabled: Mapped[bool] = mapped_column(default=True, server_default="true")
+    modules: Mapped[list[str]] = mapped_column(
+        JSONB, default=lambda: list(MODULES), server_default='["pelanggan", "pegawai"]'
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     store: Mapped[Store] = relationship()
@@ -130,6 +148,8 @@ class Zone(Base):
     empty_after_seconds: Mapped[int] = mapped_column(default=10, server_default="10")
     starts_at: Mapped[time | None]
     ends_at: Mapped[time | None]
+    # Hanya dipakai antrean: alert muncul mulai sebanyak ini.
+    queue_limit: Mapped[int] = mapped_column(default=5, server_default="5")
 
     camera: Mapped[Camera] = relationship()
 
@@ -156,9 +176,84 @@ class WorkAreaPeriod(Base):
     observed_at: Mapped[datetime]
 
 
+class Direction(enum.StrEnum):
+    enter = "in"
+    leave = "out"
+
+
+class DoorCrossing(Base):
+    """Satu orang melewati garis pintu. Ditulis mesin analitik, seperti ketiga tabel sesudahnya."""
+
+    __tablename__ = "door_crossings"
+    __table_args__ = (UniqueConstraint("zone_id", "at", "track_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    zone_id: Mapped[int] = mapped_column(ForeignKey("zones.id", ondelete="CASCADE"))
+    source: Mapped[str]
+    track_id: Mapped[int]
+    at: Mapped[datetime]
+    direction: Mapped[Direction] = mapped_column(
+        Enum(Direction, values_callable=lambda kinds: [kind.value for kind in kinds])
+    )
+    # Nomor dari Re-ID, kosong selama belum dikenali.
+    person: Mapped[int | None]
+    returning: Mapped[bool] = mapped_column(default=False, server_default="false")
+
+
+class VisitState(enum.StrEnum):
+    open = "open"
+    done = "done"
+    incomplete = "incomplete"
+
+
+class ZoneVisit(Base):
+    """Rombongan di meja (`person` = 0), atau satu orang di antrean."""
+
+    __tablename__ = "zone_visits"
+    __table_args__ = (UniqueConstraint("zone_id", "started_at", "person"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    zone_id: Mapped[int] = mapped_column(ForeignKey("zones.id", ondelete="CASCADE"))
+    source: Mapped[str]
+    person: Mapped[int]
+    started_at: Mapped[datetime]
+    until_at: Mapped[datetime]
+    observed_at: Mapped[datetime]
+    state: Mapped[VisitState]
+
+
+class CameraHour(Base):
+    """Lama kamera teramati dalam satu jam, dan lama orang berada di tiap kotak gambarnya."""
+
+    __tablename__ = "camera_hours"
+    __table_args__ = (UniqueConstraint("camera_id", "hour", "run"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    camera_id: Mapped[int] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"))
+    source: Mapped[str]
+    hour: Mapped[datetime]
+    # Berbeda setiap kali mesin dijalankan, supaya penulisan ulang tidak menggandakan hitungan.
+    run: Mapped[str]
+    observed_seconds: Mapped[float]
+    # Detik per kotak grid 32x18, baris demi baris.
+    cells: Mapped[list[float]] = mapped_column(JSONB)
+
+
+class ModuleState(Base):
+    """Ingatan modul supaya bertahan saat mesin dimulai ulang. Hanya berlaku pada `day`."""
+
+    __tablename__ = "module_states"
+
+    camera_id: Mapped[int] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True)
+    module: Mapped[str] = mapped_column(primary_key=True)
+    day: Mapped[date]
+    state: Mapped[dict] = mapped_column(JSONB)
+
+
 class AlertKind(enum.StrEnum):
     area_empty = "area_empty"
     camera_offline = "camera_offline"
+    queue_long = "queue_long"
 
 
 class EndReason(enum.StrEnum):
@@ -167,6 +262,7 @@ class EndReason(enum.StrEnum):
     off_duty = "off_duty"
     online = "online"
     removed = "removed"
+    normal = "normal"
 
 
 class Alert(Base):
@@ -183,6 +279,12 @@ class Alert(Base):
             "camera_id",
             unique=True,
             postgresql_where=text("ended_at IS NULL AND kind = 'camera_offline'"),
+        ),
+        Index(
+            "uq_alerts_open_queue",
+            "zone_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL AND kind = 'queue_long'"),
         ),
         Index("ix_alerts_store", "store_id", "id"),
     )

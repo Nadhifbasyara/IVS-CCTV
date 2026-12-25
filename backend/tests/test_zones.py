@@ -3,12 +3,13 @@ from datetime import UTC, datetime, time
 
 import pytest
 
-from app.models import Alert, AlertKind, Role, WorkAreaPeriod, Zone, ZoneKind
+from app.models import Alert, AlertKind, DoorCrossing, Role, WorkAreaPeriod, Zone, ZoneKind, ZoneVisit
 from app.zones import check_shape
 from tests.conftest import SQUARE
 from tests.helpers import login_as
 
 LINE = [(0.1, 0.5), (0.9, 0.5)]
+OTHER_KINDS = (ZoneKind.door, ZoneKind.table, ZoneKind.queue)
 
 
 @pytest.mark.parametrize("kind, points, message", [
@@ -95,6 +96,7 @@ def test_zone_list_covers_only_that_store(client, shop, make_store, make_camera,
             "points": [list(p) for p in SQUARE],
             "alert_after_minutes": 5,
             "empty_after_seconds": 10,
+            "queue_limit": 5,
             "starts_at": None,
             "ends_at": None,
         }
@@ -173,13 +175,21 @@ def test_settings_only_for_work_area(client, shop, make_zone):
 def test_internal_zones(client, shop, make_store, make_camera, make_zone):
     store, camera = shop
     area = make_zone(camera, kind=ZoneKind.work_area, empty_after_seconds=20)
-    make_zone(camera, kind=ZoneKind.table)
+    others = [make_zone(camera, kind=kind, points=LINE if kind is ZoneKind.door else SQUARE) for kind in OTHER_KINDS]
     make_zone(make_camera(store, enabled=False), kind=ZoneKind.work_area)
     make_zone(make_camera(make_store(active=False)), kind=ZoneKind.work_area)
     assert client.get("/internal/zones").status_code == 401
     assert client.get("/internal/zones", headers={"Authorization": "Bearer rahasia"}).json() == [
-        {"id": area.id, "path": camera.path, "points": [list(p) for p in SQUARE], "empty_after_seconds": 20}
+        {
+            "id": zone.id,
+            "path": camera.path,
+            "kind": zone.kind,
+            "points": [list(p) for p in zone.points],
+            "empty_after_seconds": zone.empty_after_seconds,
+        }
+        for zone in (area, *others)
     ]
+    assert area.empty_after_seconds == 20
 
 
 def test_deleting_zone_keeps_alert(client, db, shop, area, make_period):
@@ -212,3 +222,33 @@ def test_create_work_area_with_settings(client, shop):
     assert created.status_code == 201 and settings.items() <= created.json().items()
     assert client.post(url, json=body(name="B", kind="work_area", starts_at="08:00")).status_code == 422
     assert client.post(url, json=body(name="C", alert_after_minutes=3)).status_code == 422
+
+
+@pytest.mark.parametrize("limit, status", [(1, 422), (2, 200), (50, 200), (51, 422)])
+def test_queue_limit(client, shop, make_zone, limit, status):
+    queue = make_zone(shop[1], kind=ZoneKind.queue)
+    response = client.patch(f"/api/zones/{queue.id}", json={"queue_limit": limit})
+    assert response.status_code == status
+    if status == 200:
+        assert response.json()["queue_limit"] == limit
+
+
+@pytest.mark.parametrize("kind", [ZoneKind.table, ZoneKind.work_area])
+def test_queue_limit_only_for_queue(client, shop, make_zone, kind):
+    response = client.patch(f"/api/zones/{make_zone(shop[1], kind=kind).id}", json={"queue_limit": 5})
+    assert (response.status_code, response.json()["detail"]) == (422, "Pengaturan ini hanya untuk antrean")
+
+
+def test_create_queue_with_limit(client, shop):
+    response = client.post(f"/api/cameras/{shop[1].id}/zones", json=body(kind="queue", queue_limit=8))
+    assert (response.status_code, response.json()["queue_limit"]) == (201, 8)
+
+
+def test_deleting_zone_deletes_visits(client, db, shop, make_zone, make_visit, make_crossing):
+    now = datetime(2026, 12, 25, 3, tzinfo=UTC)
+    table, door = make_zone(shop[1]), make_zone(shop[1], kind=ZoneKind.door, points=LINE)
+    make_visit(table, now, now)
+    make_crossing(door, now)
+    for zone in (table, door):
+        assert client.delete(f"/api/zones/{zone.id}").status_code == 204
+    assert db.query(ZoneVisit).count() == db.query(DoorCrossing).count() == 0

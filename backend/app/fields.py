@@ -27,6 +27,8 @@ LABELS = {
     "empty_after_seconds": "Waktu tunggu",
     "starts_at": "Jam mulai",
     "ends_at": "Jam selesai",
+    "queue_limit": "Batas antrean",
+    "modules": "Modul",
 }
 
 

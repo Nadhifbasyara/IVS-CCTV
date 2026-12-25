@@ -40,9 +40,17 @@ class BoxPacket(BaseModel):
     source: Source
 
 
+class CameraConfig(BaseModel):
+    path: str
+    rtsp_url: str
+    modules: list[str]
+    timezone: str
+
+
 class ZoneConfig(BaseModel):
     id: int
     path: str
+    kind: ZoneKind
     points: list[tuple[float, float]]
     empty_after_seconds: int
 
@@ -98,18 +106,30 @@ def media_auth(body: MediaRequest, request: Request, viewers: ViewersDep, db: Db
 
 
 @router.get("/cameras", dependencies=[Depends(_engine_only)])
-def cameras(db: Db, request: Request) -> list[dict[str, str]]:
+def cameras(db: Db, request: Request) -> list[CameraConfig]:
     base = request.app.state.settings.media_rtsp_url
-    return [{"path": camera.path, "rtsp_url": f"{base}/{camera.path}"} for camera in active_cameras(db)]
+    return [
+        CameraConfig(
+            path=camera.path,
+            rtsp_url=f"{base}/{camera.path}",
+            modules=camera.modules,
+            timezone=camera.store.timezone,
+        )
+        for camera in active_cameras(db)
+    ]
 
 
 @router.get("/zones", dependencies=[Depends(_engine_only)])
 def zones(db: Db) -> list[ZoneConfig]:
     paths = {camera.id: camera.path for camera in active_cameras(db)}
-    query = select(Zone).where(Zone.kind == ZoneKind.work_area, Zone.camera_id.in_(paths)).order_by(Zone.id)
+    query = select(Zone).where(Zone.camera_id.in_(paths)).order_by(Zone.id)
     return [
         ZoneConfig(
-            id=zone.id, path=paths[zone.camera_id], points=zone.points, empty_after_seconds=zone.empty_after_seconds
+            id=zone.id,
+            path=paths[zone.camera_id],
+            kind=zone.kind,
+            points=zone.points,
+            empty_after_seconds=zone.empty_after_seconds,
         )
         for zone in db.scalars(query)
     ]

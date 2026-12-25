@@ -29,3 +29,9 @@ def test_status_sample_and_live(client, db, make_user, make_store, make_camera, 
         engine.send_text(packet(camera.path, source=source))
         viewer.receive_text()
     assert client.get("/api/status").json() == {"analytics": expected}
+
+
+def test_python_source_is_live():
+    status = AnalyticsStatus()
+    status.observe("python")
+    assert status.current() == "live"

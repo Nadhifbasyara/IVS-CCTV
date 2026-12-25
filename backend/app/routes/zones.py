@@ -26,13 +26,17 @@ class WorkAreaSettings(BaseModel):
     ends_at: time | None = None
 
 
-class ZoneIn(WorkAreaSettings):
+class QueueSettings(BaseModel):
+    queue_limit: Annotated[int, Field(ge=2, le=50)] = 5
+
+
+class ZoneIn(WorkAreaSettings, QueueSettings):
     name: Name
     kind: ZoneKind
     points: Points
 
 
-class ZoneChanges(WorkAreaSettings):
+class ZoneChanges(WorkAreaSettings, QueueSettings):
     """Hanya isian yang dikirim yang diubah."""
 
     name: Name = ""
@@ -58,6 +62,7 @@ class ZoneOut(BaseModel):
     empty_after_seconds: int
     starts_at: time | None
     ends_at: time | None
+    queue_limit: int
 
 
 def _check(kind: ZoneKind, points: Points) -> None:
@@ -70,6 +75,8 @@ def _check(kind: ZoneKind, points: Points) -> None:
 def _change(zone: Zone, changes: dict[str, Any]) -> None:
     if zone.kind is not ZoneKind.work_area and changes.keys() & WorkAreaSettings.model_fields.keys():
         raise HTTPException(422, "Pengaturan ini hanya untuk area kerja")
+    if zone.kind is not ZoneKind.queue and changes.keys() & QueueSettings.model_fields.keys():
+        raise HTTPException(422, "Pengaturan ini hanya untuk antrean")
     for field, value in changes.items():
         setattr(zone, field, value)
     if (zone.starts_at is None) != (zone.ends_at is None):

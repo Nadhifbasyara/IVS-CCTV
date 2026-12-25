@@ -9,7 +9,7 @@ from app.access import CurrentUser, get_camera, get_store
 from app.db import Db, commit_unique
 from app.fields import Name
 from app.media import MediaServerError, reconcile
-from app.models import Camera
+from app.models import MODULES, Camera
 from app.viewers import ViewersDep
 
 NAME_TAKEN = "Nama kamera sudah dipakai di toko ini"
@@ -31,7 +31,14 @@ def _rtsp_url(value: str) -> str:
     return value
 
 
+def _modules(value: list[str]) -> list[str]:
+    if not set(value) <= set(MODULES):
+        raise ValueError("Modul tidak dikenal")
+    return [module for module in MODULES if module in value]
+
+
 RtspUrl = Annotated[str, AfterValidator(_rtsp_url)]
+Modules = Annotated[list[str], AfterValidator(_modules)]
 
 
 class CameraIn(BaseModel):
@@ -45,6 +52,7 @@ class CameraChanges(BaseModel):
     name: Name = ""
     rtsp_url: RtspUrl = ""
     enabled: bool = True
+    modules: Modules = []
 
 
 class CameraOut(BaseModel):
@@ -55,6 +63,7 @@ class CameraOut(BaseModel):
     host: str
     enabled: bool
     status: Literal["online", "offline", "unknown"]
+    modules: list[str]
 
 
 def _online(request: Request) -> set[str] | None:
@@ -67,7 +76,9 @@ def _online(request: Request) -> set[str] | None:
 def _out(camera: Camera, online: set[str] | None) -> CameraOut:
     status = "unknown" if online is None else "online" if camera.enabled and camera.path in online else "offline"
     host = urlsplit(camera.rtsp_url).hostname or ""
-    return CameraOut(id=camera.id, name=camera.name, host=host, enabled=camera.enabled, status=status)
+    return CameraOut(
+        id=camera.id, name=camera.name, host=host, enabled=camera.enabled, status=status, modules=camera.modules
+    )
 
 
 @router.get("/stores/{store_id}/cameras")
