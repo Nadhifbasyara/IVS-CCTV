@@ -22,7 +22,7 @@ Aplikasi lama (PyQt6) hanya bisa dipakai di PC tempat ia berjalan. Versi baru di
 
 **Tidak dikerjakan**
 
-- Data pegawai per orang, absensi, atau pengenalan wajah.
+- Absensi atau pengenalan wajah. Data pegawai per orang semula tidak dikerjakan, lalu diubah Nadhif pada 25 Desember 2026 (lihat [rancangan Fase 5](rancangan-fase-5.md)).
 - Pelatihan model baru.
 - Penyimpanan rekaman video.
 - Aplikasi HP. [usulan]
