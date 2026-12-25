@@ -18,15 +18,12 @@ from app.models import (
     Zone,
     ZoneKind,
 )
+from app.telegram import queue_messages
 
 # Lebih lama dari ini tanpa frame berarti statusnya tidak diketahui.
 FRESH_SECONDS = 10
 CAMERA_OFFLINE_SECONDS = 60
 CHECK_SECONDS = 2
-
-
-def queue_messages(db: Session, alert: Alert, event: MessageEvent) -> None:
-    """Diisi bersama Telegram."""
 
 
 def latest_period(db: Session, zone_id: int) -> WorkAreaPeriod | None:
@@ -38,23 +35,26 @@ def is_fresh(period: WorkAreaPeriod, now: datetime) -> bool:
     return now - period.observed_at <= timedelta(seconds=FRESH_SECONDS)
 
 
-def _open(db: Session, alert: Alert) -> None:
+def _open(db: Session, alert: Alert, *, notify: bool) -> None:
     db.add(alert)
     db.flush()
-    queue_messages(db, alert, MessageEvent.opened)
+    if notify:
+        queue_messages(db, alert, MessageEvent.opened, alert.opened_at)
 
 
-def _close(db: Session, alert: Alert, reason: EndReason, ended_at: datetime) -> None:
+def _close(db: Session, alert: Alert, reason: EndReason, ended_at: datetime, now: datetime, *, notify: bool) -> None:
     alert.end_reason, alert.ended_at = reason, max(ended_at, alert.started_at)
     db.flush()
-    queue_messages(db, alert, MessageEvent.ended)
+    if notify:
+        queue_messages(db, alert, MessageEvent.ended, now)
 
 
 def _open_alerts(db: Session, kind: AlertKind) -> list[Alert]:
     return list(db.scalars(select(Alert).where(Alert.kind == kind, Alert.ended_at.is_(None)).order_by(Alert.id)))
 
 
-def check_areas(db: Session, now: datetime) -> None:
+def check_areas(db: Session, now: datetime, *, notify: bool = True) -> None:
+    """`notify` mati jika Telegram tidak disiapkan."""
     cameras = [camera.id for camera in active_cameras(db)]
     zones = {
         zone.id: zone
@@ -67,10 +67,10 @@ def check_areas(db: Session, now: datetime) -> None:
         if end is None:
             still_open.add(alert.zone_id)
         else:
-            _close(db, alert, *end)
+            _close(db, alert, *end, now, notify=notify)
     for zone in zones.values():
         if zone.id not in still_open:
-            _open_if_empty(db, zone, now)
+            _open_if_empty(db, zone, now, notify=notify)
     db.commit()
 
 
@@ -98,7 +98,7 @@ def _area_end(db: Session, alert: Alert, zone: Zone, now: datetime) -> tuple[End
     return end
 
 
-def _open_if_empty(db: Session, zone: Zone, now: datetime) -> None:
+def _open_if_empty(db: Session, zone: Zone, now: datetime, *, notify: bool) -> None:
     period = latest_period(db, zone.id)
     if period is None or period.status is not AreaStatus.empty or not is_fresh(period, now):
         return
@@ -123,13 +123,15 @@ def _open_if_empty(db: Session, zone: Zone, now: datetime) -> None:
             started_at=since,
             opened_at=now,
         ),
+        notify=notify,
     )
 
 
 class CameraWatch:
     """Mengingat sejak kapan setiap kamera terputus. Alert yang terbuka tersimpan di database."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, notify: bool = True) -> None:
+        self._notify = notify
         self._offline_since: dict[int, datetime] = {}
 
     def check(self, db: Session, online: set[str] | None, now: datetime) -> None:
@@ -144,11 +146,11 @@ class CameraWatch:
         for alert in _open_alerts(db, AlertKind.camera_offline):
             camera = cameras.get(alert.camera_id)
             if camera is None:
-                _close(db, alert, EndReason.removed, now)
+                _close(db, alert, EndReason.removed, now, now, notify=self._notify)
             elif camera.id not in offline:
-                _close(db, alert, EndReason.online, now)
+                _close(db, alert, EndReason.online, now, now, notify=self._notify)
             elif (duty := self._duty(camera, alert.started_at)) is None or duty[1] <= now:
-                _close(db, alert, EndReason.off_duty, duty[1] if duty else now)
+                _close(db, alert, EndReason.off_duty, duty[1] if duty else now, now, notify=self._notify)
             else:
                 still_open.add(camera.id)
         for id in offline - still_open:
@@ -177,4 +179,5 @@ class CameraWatch:
                 started_at=since,
                 opened_at=now,
             ),
+            notify=self._notify,
         )

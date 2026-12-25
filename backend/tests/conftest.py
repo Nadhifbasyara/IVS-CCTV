@@ -107,9 +107,38 @@ def media():
     return FakeMedia()
 
 
+class FakeBot:
+    """Pengganti Telegram di memori."""
+
+    def __init__(self):
+        self.sent: list[tuple[int, str]] = []
+        self.calls = 0
+        self.error = None
+        self.errors_by_chat = {}
+
+    def username(self):
+        if self.error:
+            raise self.error
+        return "ivs_uji_bot"
+
+    def updates(self, offset):
+        return []
+
+    def send(self, chat_id, text):
+        self.calls += 1
+        if error := self.errors_by_chat.get(chat_id, self.error):
+            raise error
+        self.sent.append((chat_id, text))
+
+
 @pytest.fixture
-def app(db, settings, media):
-    return create_app(settings, media=media, background=False)
+def bot():
+    return FakeBot()
+
+
+@pytest.fixture
+def app(db, settings, media, bot):
+    return create_app(settings, media=media, bot=bot, background=False)
 
 
 @pytest.fixture(autouse=True)

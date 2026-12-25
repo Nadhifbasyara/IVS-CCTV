@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -14,8 +15,9 @@ from app.db import make_engine, open_session
 from app.fields import validation_error
 from app.media import MediaMtx, MediaServer, MediaServerError, reconcile
 from app.relay import Relay
-from app.routes import alerts, auth, cameras, internal, live, stores, users, work_areas, zones
+from app.routes import alerts, auth, cameras, internal, live, stores, telegram, users, work_areas, zones
 from app.settings import Settings, load_settings
+from app.telegram import SEND_SECONDS, Bot, TelegramBot, receive_forever, send_pending
 from app.viewers import Viewers
 
 RECONCILE_SECONDS = 10
@@ -25,11 +27,17 @@ log = logging.getLogger("uvicorn.error")
 
 
 def create_app(
-    settings: Settings | None = None, media: MediaServer | None = None, background: bool = True
+    settings: Settings | None = None,
+    media: MediaServer | None = None,
+    bot: Bot | None = None,
+    background: bool = True,
 ) -> FastAPI:
     settings = settings or load_settings()
     engine = make_engine(settings.database_url)
     media = media or MediaMtx(settings.media_api_url, settings.media_token)
+    if bot is None and settings.telegram_token:
+        bot = TelegramBot(settings.telegram_token)
+    notify = bot is not None
 
     viewers = Viewers(media.kick)
 
@@ -46,11 +54,11 @@ def create_app(
                 log.error("daftar kamera gagal diselaraskan: %s", type(error).__name__)
             await asyncio.sleep(RECONCILE_SECONDS)
 
-    camera_watch = CameraWatch()
+    camera_watch = CameraWatch(notify=notify)
 
     def check_areas_once() -> None:
         with open_session(engine) as db:
-            check_areas(db, datetime.now(UTC))
+            check_areas(db, datetime.now(UTC), notify=notify)
 
     def check_cameras_once() -> None:
         try:
@@ -69,6 +77,18 @@ def create_app(
                     log.error("alert gagal diperiksa: %s", type(error).__name__)
             await asyncio.sleep(CHECK_SECONDS)
 
+    def send_once() -> None:
+        with open_session(engine) as db:
+            send_pending(db, bot, datetime.now(UTC))
+
+    async def keep_sending() -> None:
+        while True:
+            try:
+                await run_in_threadpool(send_once)
+            except Exception as error:
+                log.error("antrean Telegram gagal diproses: %s", type(error).__name__)
+            await asyncio.sleep(SEND_SECONDS)
+
     async def keep_kicking() -> None:
         while True:
             await asyncio.sleep(KICK_RETRY_SECONDS)
@@ -76,8 +96,16 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        tasks = [asyncio.create_task(job()) for job in (keep_reconciled, keep_kicking, keep_checking)] if background else []
+        jobs = [keep_reconciled, keep_kicking, keep_checking] if background else []
+        stop = threading.Event()
+        if background and bot is not None:
+            jobs.append(keep_sending)
+            # Thread daemon, supaya mematikan backend tidak menunggu jawaban Telegram.
+            args = (bot, engine, stop, lambda: datetime.now(UTC))
+            threading.Thread(target=receive_forever, args=args, daemon=True).start()
+        tasks = [asyncio.create_task(job()) for job in jobs]
         yield
+        stop.set()
         for task in tasks:
             task.cancel()
         engine.dispose()
@@ -86,11 +114,12 @@ def create_app(
     app.state.settings = settings
     app.state.engine = engine
     app.state.media = media
+    app.state.bot = bot
     app.state.relay = Relay()
     app.state.viewers = viewers
     app.state.analytics = AnalyticsStatus()
     app.add_exception_handler(RequestValidationError, validation_error)
-    for module in (auth, stores, users, cameras, zones, work_areas, alerts, live, internal):
+    for module in (auth, stores, users, cameras, zones, work_areas, alerts, telegram, live, internal):
         app.include_router(module.router)
 
     @app.get("/api/health")
