@@ -444,6 +444,10 @@ button.menu-button,
   gap: 16px;
 }
 
+.alerts-stale {
+  margin-bottom: 12px;
+}
+
 /* Alert mengambil tempat di atas video, jadi videonya mengecil supaya tetap muat. */
 .page:has(> .alert-bar) .live {
   --chrome: 290px;

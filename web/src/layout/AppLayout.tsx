@@ -2,6 +2,7 @@ import { Bell, BriefcaseBusiness, Cctv, CircleUserRound, LogOut, Menu as MenuIco
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AlertBar } from '../alerts/AlertBar'
+import { clock } from '../alerts/text'
 import { errorMessage } from '../api/client'
 import type { Alert, Analytics, Role } from '../api/types'
 import { useApi } from '../api/useApi'
@@ -49,7 +50,7 @@ function SignedIn() {
   const { user, store, stores, setStoreId, logout } = useSession()
   const { data: status } = useApi<{ analytics: Analytics }>('/status', STATUS_REFRESH_MS)
   const alertsPath = store && `/stores/${store.id}/alerts`
-  const { data: openAlerts, updatedAt } = useApi<Alert[]>(alertsPath && `${alertsPath}?open=true`, ALERTS_REFRESH_MS)
+  const { data: openAlerts, updatedAt, error: alertsError } = useApi<Alert[]>(alertsPath && `${alertsPath}?open=true`, ALERTS_REFRESH_MS)
   const { data: unreadCount, reload: reloadUnread } = useApi<{ count: number }>(
     alertsPath && `${alertsPath}/unread`,
     ALERTS_REFRESH_MS,
@@ -145,6 +146,13 @@ function SignedIn() {
         {logoutError && (
           <p className="notice notice-error" role="alert">
             {logoutError}
+          </p>
+        )}
+        {store && alertsError && (
+          <p className="notice notice-error alerts-stale" role="status">
+            {updatedAt
+              ? `Alert tidak bisa diperbarui sejak ${clock(updatedAt.toISOString(), store.timezone)}.`
+              : 'Alert tidak bisa dimuat.'}
           </p>
         )}
         {store && openAlerts && <AlertBar key={store.id} open={alerts} now={now} timezone={store.timezone} />}

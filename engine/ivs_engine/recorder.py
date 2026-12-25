@@ -13,8 +13,11 @@ from ivs_engine.work_area import Period
 SAVE = """
 INSERT INTO work_area_periods (zone_id, status, source, started_at, until_at, observed_at)
 VALUES (%(zone_id)s, %(status)s, %(source)s, %(started_at)s, %(until_at)s, %(observed_at)s)
-ON CONFLICT (zone_id, started_at) DO UPDATE SET until_at = EXCLUDED.until_at, observed_at = EXCLUDED.observed_at
+ON CONFLICT (zone_id, started_at) DO UPDATE
+SET status = EXCLUDED.status, until_at = EXCLUDED.until_at, observed_at = EXCLUDED.observed_at
 """
+# Statusnya ikut diganti: orang yang terlihat satu frame saja menghasilkan periode terisi tanpa
+# panjang, dan periode kosong sesudahnya mulai di waktu yang sama.
 
 log = logging.getLogger(__name__)
 

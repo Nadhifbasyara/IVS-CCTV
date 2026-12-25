@@ -6,7 +6,7 @@ from sqlalchemy import func, select, update
 
 from app.access import CurrentUser, get_store
 from app.db import Db
-from app.models import Alert, AlertKind, EndReason
+from app.models import Alert, AlertKind, AlertMessage, EndReason, MessageEvent, MessageStatus
 
 PAGE = 50
 
@@ -26,6 +26,8 @@ class AlertOut(BaseModel):
     ended_at: datetime | None
     end_reason: EndReason | None
     read_at: datetime | None
+    # Ada penerima yang pesannya sudah dicoba tetapi tidak sampai.
+    telegram_failed: bool = False
 
 
 class ReadUpTo(BaseModel):
@@ -42,7 +44,21 @@ def list_alerts(
         query = query.where(Alert.ended_at.is_(None))
     if before is not None:
         query = query.where(Alert.id < before)
-    return [AlertOut.model_validate(alert) for alert in db.scalars(query.order_by(Alert.id.desc()).limit(PAGE))]
+    rows = [AlertOut.model_validate(alert) for alert in db.scalars(query.order_by(Alert.id.desc()).limit(PAGE))]
+    failed = set(
+        db.scalars(
+            select(AlertMessage.alert_id).where(
+                AlertMessage.alert_id.in_([row.id for row in rows]),
+                AlertMessage.event == MessageEvent.opened,
+                AlertMessage.status == MessageStatus.failed,
+                # Yang belum pernah dicoba dibatalkan karena haknya dicabut.
+                AlertMessage.attempts > 0,
+            )
+        )
+    )
+    for row in rows:
+        row.telegram_failed = row.id in failed
+    return rows
 
 
 @router.get("/unread")

@@ -124,6 +124,7 @@ function AlertRows({ alerts, now, timezone }: { alerts: Alert[]; now: Date; time
             <div className="muted">{endText(alert, timezone)}</div>
           </div>
           {alert.read_at === null && <span className="badge">Belum dibaca</span>}
+          {alert.telegram_failed && <span className="badge badge-stopped">Telegram gagal terkirim</span>}
           {alert.sample && <span className="badge badge-sample">Data contoh</span>}
           {alert.ended_at === null && alert.camera_id !== null && (
             <Link className="button" to={`/live/${alert.camera_id}`}>

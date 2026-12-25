@@ -67,7 +67,7 @@ async function fakeOpen(page: Page, count: number) {
       json: Array.from({ length: count }, (_, i) => ({
         id: 900_000 + i, kind: 'area_empty', subject: `Area ${i + 1}`, camera_id: null, sample: true,
         started_at: new Date(now - 6 * 60_000).toISOString(), opened_at: new Date(now - 60_000).toISOString(),
-        ended_at: null, end_reason: null, read_at: null,
+        ended_at: null, end_reason: null, read_at: null, telegram_failed: false,
       })),
     }),
   )
@@ -88,6 +88,39 @@ test('suara yang diblokir browser menampilkan tombol', async ({ page }) => {
   await page.goto('/akun')
   await expect(bar(page).getByText('Area 1 kosong 6 menit')).toBeVisible()
   await expect(bar(page).getByRole('button', { name: 'Nyalakan suara' })).toBeVisible()
+})
+
+test('alert baru berbunyi, alert lama tidak', async ({ page }) => {
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start
+    Object.assign(window, { tones: 0 })
+    OscillatorNode.prototype.start = function (...args) {
+      ;(window as any).tones++
+      return start.apply(this, args)
+    }
+  })
+  const tones = () => page.evaluate(() => (window as any).tones as number)
+  await loginAs(page, 'super')
+  await fakeOpen(page, 1)
+  await page.goto('/akun')
+  await expect(bar(page).getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('heading', { name: 'Akun' }).click()
+  await page.waitForTimeout(1000)
+  expect(await tones()).toBe(0)
+  await fakeOpen(page, 2)
+  await expect(bar(page).getByRole('listitem')).toHaveCount(2)
+  await expect.poll(tones).toBe(2)
+  await page.waitForTimeout(6000)
+  expect(await tones()).toBe(2)
+})
+
+test('alert yang tidak bisa diperbarui diberi tahu', async ({ page }) => {
+  await loginAs(page, 'super')
+  await fakeOpen(page, 1)
+  await page.goto('/akun')
+  await expect(bar(page)).toBeVisible()
+  await page.route('**/alerts?open=true', (route) => route.fulfill({ status: 502, body: '' }))
+  await expect(page.getByText(/^Alert tidak bisa diperbarui sejak \d\d\.\d\d/)).toBeVisible({ timeout: 15_000 })
 })
 
 test('lebih dari 3 alert diringkas', async ({ page }) => {

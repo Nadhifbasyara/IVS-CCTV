@@ -274,6 +274,22 @@ def test_only_filled_and_online_are_announced(db, bot, store, empty, make_user):
     assert db.query(Alert).one().end_reason == "unknown" and len(bot.sent) == 1
 
 
+@pytest.mark.parametrize("why, failed", [("internet", True), ("dicabut", False), (None, False)])
+def test_failed_delivery_shows_in_history(client, db, bot, store, empty, make_user, why, failed):
+    user = make_user(Role.admin, store, telegram_chat_id=1)
+    login_as(client, db, user)
+    empty.open()
+    if why == "internet":
+        bot.error = BotError("ConnectError")
+    if why == "dicabut":
+        user.telegram_enabled = False
+        db.commit()
+    send_pending(db, bot, after(5))
+    send_pending(db, bot, after(20, 1))
+    (alert,) = client.get(f"/api/stores/{store.id}/alerts").json()
+    assert alert["telegram_failed"] is failed
+
+
 def test_token_never_logged(caplog):
     caplog.set_level(logging.DEBUG)
     bot = TelegramBot("123:RAHASIA", url="http://127.0.0.1:9")

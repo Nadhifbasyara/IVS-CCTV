@@ -108,7 +108,12 @@ def _open_if_empty(db: Session, zone: Zone, now: datetime, *, notify: bool) -> N
     since = max(period.started_at, duty[0])
     if period.until_at - since < timedelta(minutes=zone.alert_after_minutes):
         return
-    if db.scalar(select(Alert.id).where(Alert.zone_id == zone.id, Alert.started_at == since).limit(1)):
+    known = db.scalar(select(Alert).where(Alert.zone_id == zone.id, Alert.started_at == since).limit(1))
+    if known is not None:
+        # Database sempat mati, jadi periodenya terlihat berhenti padahal pengamatannya berlanjut.
+        late = known.end_reason is EndReason.unknown and known.period_id == period.id
+        if late and known.ended_at is not None and period.until_at > known.ended_at:
+            known.ended_at = known.end_reason = None
         return
     _open(
         db,

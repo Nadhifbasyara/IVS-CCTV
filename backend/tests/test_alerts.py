@@ -108,6 +108,17 @@ def test_gap_not_noticed_still_closes_unknown(db, area, make_period, opened):
     assert (alert.end_reason, alert.ended_at) == ("unknown", after(6))
 
 
+def test_late_write_reopens_alert(db, area, opened):
+    """Database sempat mati: periode yang sama tersambung lagi setelah alertnya telanjur ditutup."""
+    _, period = opened
+    check_areas(db, after(6))
+    assert alerts(db)[0].end_reason == "unknown"
+    move(db, period, after(6, 2))
+    check_areas(db, after(6, 2))
+    (alert,) = alerts(db)
+    assert (alert.ended_at, alert.end_reason, alert.started_at) == (None, None, START)
+
+
 def test_never_empty_when_not_observed(db, area, make_period):
     make_period(area, "empty", after(-60), START, observed_at=START)
     check_areas(db, after(0, 11))

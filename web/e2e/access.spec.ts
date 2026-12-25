@@ -41,6 +41,12 @@ test('admin toko lain tidak bisa menyentuh Toko A', async ({ page }) => {
     ['POST', `/api/stores/${store.id}/users`, { name: 'X', username: 'xxxx', password: 'sandi-xxxx', role: 'employee' }],
     ['PATCH', `/api/users/${employee.id}`, { active: false }],
     ['POST', `/api/users/${employee.id}/password`, { new: 'sandi-xxxx' }],
+    ['GET', `/api/stores/${store.id}/work-areas`],
+    ['GET', `/api/stores/${store.id}/work-areas/history?day=2026-12-24`],
+    ['GET', `/api/stores/${store.id}/alerts`],
+    ['GET', `/api/stores/${store.id}/alerts?open=true`],
+    ['GET', `/api/stores/${store.id}/alerts/unread`],
+    ['POST', `/api/stores/${store.id}/alerts/read`, { up_to: 1 }],
   ]
   for (const [method, url, data] of attempts) {
     expect((await page.request.fetch(url, { method, data })).status(), `${method} ${url}`).toBe(404)
@@ -66,6 +72,8 @@ test('pegawai hanya bisa melihat', async ({ page }) => {
     ['DELETE', `/api/zones/${zone.id}`],
     ['PATCH', `/api/users/${id}`, { name: 'X' }],
     ['POST', `/api/users/${id}/password`, { new: 'sandi-xxxx' }],
+    ['GET', `/api/stores/${store.id}/work-areas/history?day=2026-12-24`],
+    ['POST', `/api/stores/${store.id}/alerts/read`, { up_to: 1 }],
   ]
   for (const [method, url, data] of attempts) {
     expect((await page.request.fetch(url, { method, data })).status(), `${method} ${url}`).toBe(403)

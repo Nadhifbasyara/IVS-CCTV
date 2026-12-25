@@ -17,6 +17,7 @@ const alert = (fields: Partial<Alert> = {}): Alert => ({
   ended_at: null,
   end_reason: null,
   read_at: null,
+  telegram_failed: false,
   ...fields,
 })
 const camera = (fields: Partial<Alert> = {}) => alert({ kind: 'camera_offline', subject: 'Area Makan', ...fields })

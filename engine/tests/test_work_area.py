@@ -119,3 +119,9 @@ def test_tracker_keeps_state_until_points_change():
     assert tracker.update("cam-2", 3_000, [PERSON]) == []
     tracker.apply({})
     assert tracker.update("cam-1", 4_000, [PERSON]) == []
+
+
+def test_person_in_one_frame_leaves_empty_not_occupied():
+    """Orang yang terlihat satu frame saja: periode kosong sesudahnya mulai di waktu yang sama."""
+    periods = play(area(), (0, 20, False), (21, 21, True), (22, 40, False))
+    assert spans(periods) == [("empty", 0, 21_000), ("empty", 21_000, 40_000)]

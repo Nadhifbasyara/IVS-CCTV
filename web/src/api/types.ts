@@ -69,6 +69,7 @@ export type Alert = {
   ended_at: string | null
   end_reason: 'filled' | 'unknown' | 'off_duty' | 'online' | 'removed' | null
   read_at: string | null
+  telegram_failed: boolean
 }
 
 export type AreaPeriod = { status: 'occupied' | 'empty'; started_at: string; ended_at: string }
