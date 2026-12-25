@@ -204,6 +204,10 @@ class Alert(Base):
 
     store: Mapped[Store] = relationship()
 
+    @property
+    def sample(self) -> bool:
+        return self.source == "sample"
+
 
 class MessageEvent(enum.StrEnum):
     opened = "opened"

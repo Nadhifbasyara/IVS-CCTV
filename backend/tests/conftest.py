@@ -16,7 +16,7 @@ from app import security
 from app.db import make_engine
 from app.main import create_app
 from app.media import MediaServerError
-from app.models import Base, Camera, Role, Store, User, WorkAreaPeriod, Zone, ZoneKind
+from app.models import AreaStatus, Base, Camera, Role, Store, User, WorkAreaPeriod, Zone, ZoneKind
 from app.settings import Settings
 
 # Bisa diganti supaya beberapa bagian tes berjalan bersamaan tanpa berbagi database.
@@ -193,7 +193,7 @@ def make_period(db):
     def make(zone, status, started_at, until_at, observed_at=None, source="sample"):
         period = WorkAreaPeriod(
             zone_id=zone.id,
-            status=status,
+            status=AreaStatus(status),
             source=source,
             started_at=started_at,
             until_at=until_at,

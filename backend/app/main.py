@@ -2,17 +2,19 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 
+from app.alerts import CHECK_SECONDS, CameraWatch, check_areas
 from app.analytics_status import AnalyticsStatus
 from app.db import make_engine, open_session
 from app.fields import validation_error
-from app.media import MediaMtx, MediaServer, reconcile
+from app.media import MediaMtx, MediaServer, MediaServerError, reconcile
 from app.relay import Relay
-from app.routes import auth, cameras, internal, live, stores, users, zones
+from app.routes import alerts, auth, cameras, internal, live, stores, users, work_areas, zones
 from app.settings import Settings, load_settings
 from app.viewers import Viewers
 
@@ -44,6 +46,29 @@ def create_app(
                 log.error("daftar kamera gagal diselaraskan: %s", type(error).__name__)
             await asyncio.sleep(RECONCILE_SECONDS)
 
+    camera_watch = CameraWatch()
+
+    def check_areas_once() -> None:
+        with open_session(engine) as db:
+            check_areas(db, datetime.now(UTC))
+
+    def check_cameras_once() -> None:
+        try:
+            online = media.online()
+        except MediaServerError:
+            online = None
+        with open_session(engine) as db:
+            camera_watch.check(db, online, datetime.now(UTC))
+
+    async def keep_checking() -> None:
+        while True:
+            for check in (check_areas_once, check_cameras_once):
+                try:
+                    await run_in_threadpool(check)
+                except Exception as error:
+                    log.error("alert gagal diperiksa: %s", type(error).__name__)
+            await asyncio.sleep(CHECK_SECONDS)
+
     async def keep_kicking() -> None:
         while True:
             await asyncio.sleep(KICK_RETRY_SECONDS)
@@ -51,7 +76,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        tasks = [asyncio.create_task(job()) for job in (keep_reconciled, keep_kicking)] if background else []
+        tasks = [asyncio.create_task(job()) for job in (keep_reconciled, keep_kicking, keep_checking)] if background else []
         yield
         for task in tasks:
             task.cancel()
@@ -65,7 +90,7 @@ def create_app(
     app.state.viewers = viewers
     app.state.analytics = AnalyticsStatus()
     app.add_exception_handler(RequestValidationError, validation_error)
-    for module in (auth, stores, users, cameras, zones, live, internal):
+    for module in (auth, stores, users, cameras, zones, work_areas, alerts, live, internal):
         app.include_router(module.router)
 
     @app.get("/api/health")

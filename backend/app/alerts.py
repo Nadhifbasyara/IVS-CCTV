@@ -1,0 +1,180 @@
+"""Membuat dan menutup alert dari periode area kerja dan status kamera."""
+
+from datetime import datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.duty import duty_at, zone_hours
+from app.media import active_cameras
+from app.models import (
+    Alert,
+    AlertKind,
+    AreaStatus,
+    Camera,
+    EndReason,
+    MessageEvent,
+    WorkAreaPeriod,
+    Zone,
+    ZoneKind,
+)
+
+# Lebih lama dari ini tanpa frame berarti statusnya tidak diketahui.
+FRESH_SECONDS = 10
+CAMERA_OFFLINE_SECONDS = 60
+CHECK_SECONDS = 2
+
+
+def queue_messages(db: Session, alert: Alert, event: MessageEvent) -> None:
+    """Diisi bersama Telegram."""
+
+
+def latest_period(db: Session, zone_id: int) -> WorkAreaPeriod | None:
+    query = select(WorkAreaPeriod).where(WorkAreaPeriod.zone_id == zone_id)
+    return db.scalar(query.order_by(WorkAreaPeriod.started_at.desc()).limit(1))
+
+
+def is_fresh(period: WorkAreaPeriod, now: datetime) -> bool:
+    return now - period.observed_at <= timedelta(seconds=FRESH_SECONDS)
+
+
+def _open(db: Session, alert: Alert) -> None:
+    db.add(alert)
+    db.flush()
+    queue_messages(db, alert, MessageEvent.opened)
+
+
+def _close(db: Session, alert: Alert, reason: EndReason, ended_at: datetime) -> None:
+    alert.end_reason, alert.ended_at = reason, max(ended_at, alert.started_at)
+    db.flush()
+    queue_messages(db, alert, MessageEvent.ended)
+
+
+def _open_alerts(db: Session, kind: AlertKind) -> list[Alert]:
+    return list(db.scalars(select(Alert).where(Alert.kind == kind, Alert.ended_at.is_(None)).order_by(Alert.id)))
+
+
+def check_areas(db: Session, now: datetime) -> None:
+    cameras = [camera.id for camera in active_cameras(db)]
+    zones = {
+        zone.id: zone
+        for zone in db.scalars(select(Zone).where(Zone.kind == ZoneKind.work_area, Zone.camera_id.in_(cameras)))
+    }
+    still_open = set()
+    for alert in _open_alerts(db, AlertKind.area_empty):
+        zone = zones.get(alert.zone_id)
+        end = (EndReason.removed, now) if zone is None else _area_end(db, alert, zone, now)
+        if end is None:
+            still_open.add(alert.zone_id)
+        else:
+            _close(db, alert, *end)
+    for zone in zones.values():
+        if zone.id not in still_open:
+            _open_if_empty(db, zone, now)
+    db.commit()
+
+
+def _area_end(db: Session, alert: Alert, zone: Zone, now: datetime) -> tuple[EndReason, datetime] | None:
+    """Alasan dan waktu kejadian kosong berakhir, atau None jika masih berlangsung."""
+    period = db.get(WorkAreaPeriod, alert.period_id) if alert.period_id else None
+    if period is None:
+        return EndReason.removed, now
+    following = db.scalar(
+        select(WorkAreaPeriod)
+        .where(WorkAreaPeriod.zone_id == zone.id, WorkAreaPeriod.started_at > period.started_at)
+        .order_by(WorkAreaPeriod.started_at)
+        .limit(1)
+    )
+    end = None
+    if following is not None and following.started_at == period.until_at:
+        end = EndReason.filled, period.until_at
+    elif following is not None or not is_fresh(period, now):
+        end = EndReason.unknown, period.until_at
+    duty = duty_at(alert.started_at, *zone_hours(zone), zone.camera.store.timezone)
+    # Jam kerja bisa diubah selama alert terbuka, sampai awal kejadiannya tidak lagi termasuk.
+    duty_end = duty[1] if duty else now
+    if duty_end <= (end[1] if end else now):
+        return EndReason.off_duty, duty_end
+    return end
+
+
+def _open_if_empty(db: Session, zone: Zone, now: datetime) -> None:
+    period = latest_period(db, zone.id)
+    if period is None or period.status is not AreaStatus.empty or not is_fresh(period, now):
+        return
+    duty = duty_at(now, *zone_hours(zone), zone.camera.store.timezone)
+    if duty is None:
+        return
+    since = max(period.started_at, duty[0])
+    if period.until_at - since < timedelta(minutes=zone.alert_after_minutes):
+        return
+    if db.scalar(select(Alert.id).where(Alert.zone_id == zone.id, Alert.started_at == since).limit(1)):
+        return
+    _open(
+        db,
+        Alert(
+            store_id=zone.store_id,
+            kind=AlertKind.area_empty,
+            camera_id=zone.camera_id,
+            zone_id=zone.id,
+            period_id=period.id,
+            subject=zone.name,
+            source=period.source,
+            started_at=since,
+            opened_at=now,
+        ),
+    )
+
+
+class CameraWatch:
+    """Mengingat sejak kapan setiap kamera terputus. Alert yang terbuka tersimpan di database."""
+
+    def __init__(self) -> None:
+        self._offline_since: dict[int, datetime] = {}
+
+    def check(self, db: Session, online: set[str] | None, now: datetime) -> None:
+        if online is None:
+            # Keadaan kamera tidak diketahui, jadi hitungannya diulang dari nol.
+            self._offline_since.clear()
+            return
+        cameras = {camera.id: camera for camera in active_cameras(db)}
+        offline = {camera.id for camera in cameras.values() if camera.path not in online}
+        self._offline_since = {id: self._offline_since.get(id, now) for id in offline}
+        still_open = set()
+        for alert in _open_alerts(db, AlertKind.camera_offline):
+            camera = cameras.get(alert.camera_id)
+            if camera is None:
+                _close(db, alert, EndReason.removed, now)
+            elif camera.id not in offline:
+                _close(db, alert, EndReason.online, now)
+            elif (duty := self._duty(camera, alert.started_at)) is None or duty[1] <= now:
+                _close(db, alert, EndReason.off_duty, duty[1] if duty else now)
+            else:
+                still_open.add(camera.id)
+        for id in offline - still_open:
+            self._open_if_long(db, cameras[id], now)
+        db.commit()
+
+    @staticmethod
+    def _duty(camera: Camera, moment: datetime) -> tuple[datetime, datetime] | None:
+        return duty_at(moment, camera.store.opens_at, camera.store.closes_at, camera.store.timezone)
+
+    def _open_if_long(self, db: Session, camera: Camera, now: datetime) -> None:
+        duty = self._duty(camera, now)
+        if duty is None:
+            return
+        since = max(self._offline_since[camera.id], duty[0])
+        if now - since < timedelta(seconds=CAMERA_OFFLINE_SECONDS):
+            return
+        _open(
+            db,
+            Alert(
+                store_id=camera.store_id,
+                kind=AlertKind.camera_offline,
+                camera_id=camera.id,
+                subject=camera.name,
+                source="mediamtx",
+                started_at=since,
+                opened_at=now,
+            ),
+        )
