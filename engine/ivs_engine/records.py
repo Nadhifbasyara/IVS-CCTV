@@ -140,14 +140,17 @@ class CameraHourRow:
     run: str
     observed_seconds: float
     cells: tuple[float, ...]
+    # Frame terakhir yang diperiksa.
+    observed_ms: int
     # Diisi kode inti, karena modul tidak tahu kameranya.
     camera_id: int = 0
 
     SAVE: ClassVar[str] = """
-        INSERT INTO camera_hours (camera_id, source, hour, run, observed_seconds, cells)
-        VALUES (%(camera_id)s, %(source)s, %(hour)s, %(run)s, %(observed_seconds)s, %(cells)s)
+        INSERT INTO camera_hours (camera_id, source, hour, run, observed_seconds, observed_at, cells)
+        VALUES (%(camera_id)s, %(source)s, %(hour)s, %(run)s, %(observed_seconds)s, %(observed_at)s, %(cells)s)
         ON CONFLICT (camera_id, hour, run) DO UPDATE
-        SET observed_seconds = EXCLUDED.observed_seconds, cells = EXCLUDED.cells
+        SET observed_seconds = EXCLUDED.observed_seconds, observed_at = EXCLUDED.observed_at,
+            cells = EXCLUDED.cells
     """
 
     @property
@@ -164,6 +167,7 @@ class CameraHourRow:
             "hour": _time(self.hour_ms),
             "run": self.run,
             "observed_seconds": self.observed_seconds,
+            "observed_at": _time(self.observed_ms),
             "cells": Jsonb(list(self.cells)),
         }
 

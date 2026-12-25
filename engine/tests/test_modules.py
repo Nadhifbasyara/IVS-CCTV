@@ -138,11 +138,11 @@ def test_module_gets_only_its_zones():
 def test_runner_fills_camera(tmp_path):
     code = ECHO.replace("from ivs_engine.records import Visit", "from ivs_engine.records import CameraHourRow").replace(
         "return [Visit(z.id, 0, frame.t_ms, frame.t_ms, frame.t_ms, \"open\") for z in self.zones]",
-        'return [CameraHourRow(0, "uji", 1.0, ())]',
+        'return [CameraHourRow(0, "uji", 1.0, (), 0)]',
     )
     write(tmp_path, "panas", code=code)
     runner = ModuleRunner(load_modules(tmp_path), ("panas",), [], camera_id=9)
-    assert runner.update(frame()) == [CameraHourRow(0, "uji", 1.0, (), camera_id=9)]
+    assert runner.update(frame()) == [CameraHourRow(0, "uji", 1.0, (), 0, camera_id=9)]
 
 
 def test_pegawai_matches_work_area(caplog):

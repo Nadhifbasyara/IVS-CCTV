@@ -9,13 +9,26 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 
-from app.alerts import CHECK_SECONDS, CameraWatch, check_areas
+from app.alerts import CHECK_SECONDS, CameraWatch, check_areas, check_queues
 from app.analytics_status import AnalyticsStatus
 from app.db import make_engine, open_session
 from app.fields import validation_error
 from app.media import MediaMtx, MediaServer, MediaServerError, reconcile
 from app.relay import Relay
-from app.routes import alerts, auth, cameras, internal, live, stores, telegram, users, work_areas, zones
+from app.routes import (
+    alerts,
+    auth,
+    cameras,
+    customers,
+    internal,
+    live,
+    stores,
+    summary,
+    telegram,
+    users,
+    work_areas,
+    zones,
+)
 from app.settings import Settings, load_settings
 from app.telegram import SEND_SECONDS, Bot, TelegramBot, receive_forever, send_pending
 from app.viewers import Viewers
@@ -60,6 +73,10 @@ def create_app(
         with open_session(engine) as db:
             check_areas(db, datetime.now(UTC), notify=notify)
 
+    def check_queues_once() -> None:
+        with open_session(engine) as db:
+            check_queues(db, datetime.now(UTC), notify=notify)
+
     def check_cameras_once() -> None:
         try:
             online = media.online()
@@ -70,7 +87,7 @@ def create_app(
 
     async def keep_checking() -> None:
         while True:
-            for check in (check_areas_once, check_cameras_once):
+            for check in (check_areas_once, check_queues_once, check_cameras_once):
                 try:
                     await run_in_threadpool(check)
                 except Exception as error:
@@ -119,7 +136,7 @@ def create_app(
     app.state.viewers = viewers
     app.state.analytics = AnalyticsStatus()
     app.add_exception_handler(RequestValidationError, validation_error)
-    for module in (auth, stores, users, cameras, zones, work_areas, alerts, telegram, live, internal):
+    for module in (auth, stores, users, cameras, zones, work_areas, summary, customers, alerts, telegram, live, internal):
         app.include_router(module.router)
 
     @app.get("/api/health")

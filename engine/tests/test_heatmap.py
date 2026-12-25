@@ -41,6 +41,7 @@ def test_heatmap_hour_boundary():
     before, after = play(Heatmap("a"), HOUR - 10.5, HOUR + 10, 1, person(0.5, 0.5))
     assert (before.hour_ms, after.hour_ms) == (0, HOUR * 1000)
     assert (sum(before.cells), before.observed_seconds) == pytest.approx((10.5, 10.5))
+    assert before.observed_ms == HOUR * 1000 and after.observed_ms > HOUR * 1000
     # Frame terakhir di detik 9,5 setelah pergantian jam, dan catatannya ditulis tiap beberapa detik.
     assert sum(after.cells) == pytest.approx(after.observed_seconds)
     assert after.observed_seconds <= 9.5
@@ -48,7 +49,7 @@ def test_heatmap_hour_boundary():
 
 def test_empty_camera_is_still_observed():
     (row,) = play(Heatmap("a"), 0, 30, 5)
-    assert (row.observed_seconds, sum(row.cells)) == (pytest.approx(30), 0)
+    assert (row.observed_seconds, sum(row.cells), row.observed_ms) == (pytest.approx(30), 0, 30_000)
 
 
 def test_gap_is_not_observed():

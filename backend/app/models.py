@@ -235,6 +235,8 @@ class CameraHour(Base):
     # Berbeda setiap kali mesin dijalankan, supaya penulisan ulang tidak menggandakan hitungan.
     run: Mapped[str]
     observed_seconds: Mapped[float]
+    # Frame terakhir di jam itu, untuk mengetahui apakah kameranya sedang diamati.
+    observed_at: Mapped[datetime]
     # Detik per kotak grid 32x18, baris demi baris.
     cells: Mapped[list[float]] = mapped_column(JSONB)
 
@@ -298,6 +300,8 @@ class Alert(Base):
     # Nama zona atau kamera saat alert dibuat, supaya riwayat tetap terbaca setelah dihapus.
     subject: Mapped[str]
     source: Mapped[str]
+    # Jumlah orang saat alert antrean muncul.
+    people: Mapped[int | None]
     started_at: Mapped[datetime]
     opened_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]

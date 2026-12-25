@@ -64,7 +64,7 @@ Semua waktu dalam milidetik. Catatan dengan kunci yang sama menimpa nilai lama, 
 | `Period` | zona, `started_ms` | Area kerja terisi atau kosong |
 | `Visit` | zona, `started_ms`, `person` | Kunjungan di meja (`person` = 0) atau antrean |
 | `Crossing` | zona, `at_ms`, `track_id` | Orang melewati garis pintu |
-| `CameraHourRow` | kamera, `hour_ms`, `run` | Lama teramati dan heatmap satu jam. `camera_id` diisi oleh kode inti |
+| `CameraHourRow` | kamera, `hour_ms`, `run` | Lama teramati, frame terakhir, dan heatmap satu jam. `camera_id` diisi oleh kode inti |
 
 ## Jika modul gagal
 

@@ -3,8 +3,8 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
-from app.alerts import CameraWatch, check_areas
-from app.models import Alert, ZoneKind
+from app.alerts import CameraWatch, check_areas, check_queues
+from app.models import Alert, VisitState, ZoneKind
 
 # 10.00 di Jakarta.
 START = datetime(2026, 12, 24, 3, tzinfo=UTC)
@@ -246,3 +246,143 @@ def test_disabled_camera_closes_alert(db, camera):
     db.commit()
     watch.check(db, set(), after(2))
     assert alerts(db)[0].end_reason == "removed"
+
+
+@pytest.fixture
+def line(db, camera, make_zone, make_visit, make_hour):
+    """Antrean dengan batas 5. Setiap orang disebut dengan detik datangnya."""
+    zone = make_zone(camera, name="Kasir", kind=ZoneKind.queue)
+    watched = make_hour(camera, START, observed_at=START)
+
+    class Line:
+        def __init__(self):
+            self.zone = zone
+            self.people = {}
+
+        def join(self, person, second):
+            self.people[person] = make_visit(zone, after(0, second), after(0, second), state="open", person=person)
+
+        def leave(self, person, second, state="done"):
+            visit = self.people.pop(person)
+            visit.until_at = visit.observed_at = after(0, second)
+            visit.state = VisitState(state)
+            db.commit()
+
+        def check(self, second, seen=None):
+            """Mesin terakhir melihat pada detik `seen`, lalu alert diperiksa pada `second`."""
+            seen = after(0, second if seen is None else seen)
+            for visit in self.people.values():
+                visit.until_at = visit.observed_at = seen
+            watched.observed_at = seen
+            db.commit()
+            check_queues(db, after(0, second))
+            return [(a.started_at, a.end_reason, a.ended_at) for a in alerts(db)]
+
+    return Line()
+
+
+@pytest.fixture
+def long_line(line):
+    """Lima orang, yang kelima datang di detik 0. Alertnya terbuka di detik 30."""
+    for person in range(1, 6):
+        line.join(person, (person - 5) * 10)
+    assert line.check(29) == []
+    assert line.check(30) == [(START, None, None)]
+    return line
+
+
+def test_queue_alert(db, long_line):
+    (alert,) = alerts(db)
+    assert (alert.kind, alert.subject, alert.people, alert.source) == ("queue_long", "Kasir", 5, "sample")
+    assert (alert.store_id, alert.camera_id, alert.zone_id) == (
+        long_line.zone.store_id, long_line.zone.camera_id, long_line.zone.id,
+    )
+
+
+def test_queue_below_limit_no_alert(line):
+    for person in range(1, 5):
+        line.join(person, 0)
+    assert line.check(300) == []
+
+
+def test_queue_limit_follows_zone(line):
+    line.zone.queue_limit = 2
+    line.join(1, 0)
+    line.join(2, 0)
+    assert len(line.check(30)) == 1
+
+
+def test_queue_replacement_keeps_one_alert(long_line):
+    long_line.leave(1, 40)
+    long_line.check(49)
+    long_line.join(6, 50)
+    for second in range(60, 200, 10):
+        assert long_line.check(second) == [(START, None, None)]
+
+
+def test_queue_back_to_normal(long_line):
+    long_line.leave(1, 40)
+    assert long_line.check(69) == [(START, None, None)]
+    assert long_line.check(70) == [(START, "normal", after(0, 40))]
+    assert len(long_line.check(100)) == 1
+
+
+def test_queue_emptied_is_normal(long_line):
+    for person in range(1, 6):
+        long_line.leave(person, 40)
+    assert long_line.check(70) == [(START, "normal", after(0, 40))]
+
+
+def test_queue_data_stops(long_line):
+    assert long_line.check(50, seen=40) == [(START, None, None)]
+    assert long_line.check(51, seen=40) == [(START, "unknown", after(0, 40))]
+
+
+def test_queue_camera_lost_after_everyone_left(long_line):
+    """Tidak ada lagi kunjungan terbuka, jadi hanya catatan kamera yang bisa memberi tahu."""
+    for person in range(1, 6):
+        long_line.leave(person, 40)
+    assert long_line.check(66, seen=40) == [(START, "unknown", after(0, 40))]
+
+
+def test_queue_interrupted_is_unknown_not_normal(long_line):
+    for person in range(1, 6):
+        long_line.leave(person, 40, state="incomplete")
+    assert long_line.check(50) == [(START, "unknown", after(0, 40))]
+
+
+def test_queue_late_write_reopens(long_line):
+    long_line.check(51, seen=40)
+    assert long_line.check(53) == [(START, None, None)]
+
+
+def test_queue_after_closing_time(db, long_line):
+    store = long_line.zone.camera.store
+    store.opens_at, store.closes_at = time(8), time(10, 1)
+    db.commit()
+    assert long_line.check(59) == [(START, None, None)]
+    closed = [(START, "off_duty", after(1))]
+    assert long_line.check(61) == closed and long_line.check(120) == closed
+
+
+def test_queue_counts_from_opening(db, line):
+    store = line.zone.camera.store
+    store.opens_at, store.closes_at = time(10, 1), time(22)
+    for person in range(1, 6):
+        line.join(person, 0)
+    assert line.check(59) == []
+    assert line.check(89) == []
+    assert line.check(90) == [(after(1), None, None)]
+
+
+def test_queue_removed(db, long_line):
+    db.delete(long_line.zone)
+    db.commit()
+    check_queues(db, after(1))
+    (alert,) = alerts(db)
+    assert (alert.end_reason, alert.ended_at, alert.subject) == ("removed", after(1), "Kasir")
+
+
+def test_area_check_leaves_queue_alert(db, long_line):
+    check_areas(db, after(1))
+    assert alerts(db)[0].ended_at is None

@@ -5,9 +5,9 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from app.alerts import CameraWatch, check_areas
+from app.alerts import CameraWatch, check_areas, check_queues
 from app.main import create_app
-from app.models import Alert, AlertKind, AlertMessage, Role, TelegramLink, ZoneKind
+from app.models import Alert, AlertKind, AlertMessage, Role, TelegramLink, VisitState, ZoneKind
 from app.telegram import BotError, TelegramBot, handle_update, message_text, send_pending
 from tests.helpers import login_as
 
@@ -65,11 +65,37 @@ OPENED = "[Toko A] Kasir kosong 5 menit, sejak 14.02"
         "ended",
         "[Toko A] Kamera Uji tersambung lagi, terputus selama 3 menit",
     ),
+    ({"kind": "queue_long", "people": 6}, "opened", "[Toko A] Antrean Kasir 6 orang, sejak 14.02"),
+    (
+        {"kind": "queue_long", "people": 6, "subject": "Antrean depan", "ended_at": after(7, 30)},
+        "ended",
+        "[Toko A] Antrean depan kembali normal setelah 7 menit",
+    ),
 ])
 def test_message_text(store, fields, event, expected):
     values = {"kind": "area_empty", "subject": "Kasir", "source": "deepstream", "opened_at": after(5, 1)} | fields
     values["kind"] = AlertKind(values["kind"])
     assert message_text(Alert(store=store, started_at=START, **values), event) == expected
+
+
+def test_queue_back_to_normal_is_sent(db, bot, store, make_user, make_camera, make_zone, make_visit, make_hour):
+    make_user(Role.admin, store, telegram_chat_id=100)
+    camera = make_camera(store)
+    zone = make_zone(camera, name="Kasir", kind=ZoneKind.queue, queue_limit=2)
+    visits = [make_visit(zone, START, after(1), "open", person=n, source="python") for n in (1, 2)]
+    make_hour(camera, START, observed_at=after(8), source="python")
+    check_queues(db, after(1))
+    for visit in visits:
+        visit.until_at = visit.observed_at = after(7)
+        visit.state = VisitState.done
+    db.commit()
+    check_queues(db, after(8))
+    for _ in range(2):
+        send_pending(db, bot, after(8))
+    assert [text for _chat, text in bot.sent] == [
+        "[Toko A] Antrean Kasir 2 orang, sejak 14.02",
+        "[Toko A] Antrean Kasir kembali normal setelah 7 menit",
+    ]
 
 
 @pytest.fixture

@@ -21,6 +21,7 @@ class AlertOut(BaseModel):
     subject: str
     camera_id: int | None
     sample: bool
+    people: int | None
     started_at: datetime
     opened_at: datetime
     ended_at: datetime | None

@@ -30,7 +30,7 @@ def connection():
         )
         conn.execute(
             "CREATE TEMP TABLE camera_hours (camera_id int, source text, hour timestamptz, run text,"
-            " observed_seconds float, cells jsonb, UNIQUE (camera_id, hour, run))"
+            " observed_seconds float, observed_at timestamptz, cells jsonb, UNIQUE (camera_id, hour, run))"
         )
         yield conn
 
@@ -67,7 +67,7 @@ def save(connection, *records, source="sample"):
     ("work_area_periods", Period(1, "empty", 0, 1_000, 1_000)),
     ("zone_visits", Visit(1, -4, 0, 1_000, 1_000, "open")),
     ("door_crossings", Crossing(1, 2, 0, "in")),
-    ("camera_hours", CameraHourRow(0, "a", 1.5, (0.5, 1.0), camera_id=1)),
+    ("camera_hours", CameraHourRow(0, "a", 1.5, (0.5, 1.0), 1_000, camera_id=1)),
 ])
 def test_same_record_twice_is_one_row(connection, table, record):
     save(connection, record)
@@ -77,15 +77,15 @@ def test_same_record_twice_is_one_row(connection, table, record):
 
 def test_later_values_win(connection):
     save(connection, Visit(1, 0, 0, 1_000, 1_000, "open"), Crossing(1, 2, 0, "in"))
-    save(connection, CameraHourRow(0, "a", 1.5, (0.5, 1.0), camera_id=1))
+    save(connection, CameraHourRow(0, "a", 1.5, (0.5, 1.0), 1_000, camera_id=1))
     save(connection, Visit(1, 0, 0, 2_000, 3_000, "done"), Crossing(1, 2, 0, "in", 7, True))
-    save(connection, CameraHourRow(0, "a", 2.5, (1.5, 1.0), camera_id=1))
+    save(connection, CameraHourRow(0, "a", 2.5, (1.5, 1.0), 2_000, camera_id=1))
     query = "SELECT state::text, extract(epoch FROM until_at)::int, extract(epoch FROM observed_at)::int FROM pg_temp.zone_visits"
     assert connection.execute(query).fetchall() == [("done", 2, 3)]
     query = "SELECT direction::text, person, \"returning\" FROM pg_temp.door_crossings"
     assert connection.execute(query).fetchall() == [("in", 7, True)]
-    query = "SELECT observed_seconds, cells FROM pg_temp.camera_hours"
-    assert connection.execute(query).fetchall() == [(2.5, [1.5, 1.0])]
+    query = "SELECT observed_seconds, cells, extract(epoch FROM observed_at)::int FROM pg_temp.camera_hours"
+    assert connection.execute(query).fetchall() == [(2.5, [1.5, 1.0], 2)]
 
 
 def test_close_stale_only_own_source(connection):

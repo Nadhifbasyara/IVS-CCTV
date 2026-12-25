@@ -9,8 +9,8 @@ def test_keys_do_not_collide():
         Visit(1, 0, 0, 0, 0, "open"),
         Visit(1, 5, 0, 0, 0, "open"),
         Crossing(1, 0, 0, "in"),
-        CameraHourRow(0, "a", 1.0, (), camera_id=1),
-        CameraHourRow(0, "b", 1.0, (), camera_id=1),
+        CameraHourRow(0, "a", 1.0, (), 0, camera_id=1),
+        CameraHourRow(0, "b", 1.0, (), 0, camera_id=1),
     ]
     assert len({record.key for record in records}) == len(records)
     assert sorted(record.key for record in records)

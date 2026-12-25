@@ -1,8 +1,8 @@
-from datetime import UTC, date, datetime
-from typing import Annotated, Literal
+from datetime import UTC, datetime
+from typing import Literal
 
-from fastapi import APIRouter, Query
-from pydantic import AfterValidator, BaseModel
+from fastapi import APIRouter
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,18 +10,10 @@ from app.access import CurrentUser, get_store
 from app.alerts import is_fresh, latest_period
 from app.db import Db
 from app.duty import duty_at, duty_on, zone_hours
+from app.fields import Day
 from app.models import AreaStatus, Store, WorkAreaPeriod, Zone, ZoneKind
 
 router = APIRouter(prefix="/api/stores/{store_id}/work-areas")
-
-
-def _day(value: date) -> date:
-    if not 2000 <= value.year <= 2100:
-        raise ValueError("Tanggal tidak valid")
-    return value
-
-
-Day = Annotated[date, AfterValidator(_day), Query()]
 
 
 class AreaOut(BaseModel):

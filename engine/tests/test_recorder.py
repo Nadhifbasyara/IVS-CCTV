@@ -135,7 +135,7 @@ def test_deleted_camera_does_not_drop_zone_with_same_number():
 
     db = Db()
     recorder = Recorder(db.connect, "sample")
-    recorder.put([CameraHourRow(0, "a", 1.0, (), camera_id=1), period(1)])
+    recorder.put([CameraHourRow(0, "a", 1.0, (), 0, camera_id=1), period(1)])
     assert recorder.flush()
     assert [row["zone_id"] for row in db.rows] == [1]
 

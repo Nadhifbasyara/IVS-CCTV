@@ -1,5 +1,6 @@
-"""Membuat dan menutup alert dari periode area kerja dan status kamera."""
+"""Membuat dan menutup alert dari periode area kerja, antrean, dan status kamera."""
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -12,17 +13,24 @@ from app.models import (
     AlertKind,
     AreaStatus,
     Camera,
+    CameraHour,
     EndReason,
     MessageEvent,
+    VisitState,
     WorkAreaPeriod,
     Zone,
     ZoneKind,
+    ZoneVisit,
 )
 from app.telegram import queue_messages
 
 # Lebih lama dari ini tanpa frame berarti statusnya tidak diketahui.
 FRESH_SECONDS = 10
+# Lama kamera teramati hanya ditulis tiap 10 detik, jadi batasnya lebih longgar.
+WATCHED_SECONDS = 25
 CAMERA_OFFLINE_SECONDS = 60
+# Antrean harus sepanjang ini selama ini, dan kembali pendek selama ini, supaya alertnya tidak kedap-kedip.
+QUEUE_SECONDS = 30
 CHECK_SECONDS = 2
 
 
@@ -31,8 +39,33 @@ def latest_period(db: Session, zone_id: int) -> WorkAreaPeriod | None:
     return db.scalar(query.order_by(WorkAreaPeriod.started_at.desc()).limit(1))
 
 
-def is_fresh(period: WorkAreaPeriod, now: datetime) -> bool:
-    return now - period.observed_at <= timedelta(seconds=FRESH_SECONDS)
+def is_fresh(record: WorkAreaPeriod | ZoneVisit, now: datetime) -> bool:
+    return now - record.observed_at <= timedelta(seconds=FRESH_SECONDS)
+
+
+def watched_cameras(db: Session, now: datetime) -> set[int]:
+    """Kamera yang sedang diamati modul pelanggan."""
+    since = now - timedelta(seconds=WATCHED_SECONDS)
+    query = select(CameraHour.camera_id).where(
+        CameraHour.hour >= now - timedelta(hours=2), CameraHour.observed_at >= since
+    )
+    return set(db.scalars(query))
+
+
+def open_visits(db: Session, zone_ids: Iterable[int], now: datetime) -> dict[int, list[ZoneVisit]]:
+    """Kunjungan yang masih berlangsung per zona, termasuk yang datanya baru saja berhenti.
+
+    Yang sudah lama berhenti ditinggalkan mesin, misalnya karena zonanya digambar ulang."""
+    query = select(ZoneVisit).where(
+        ZoneVisit.zone_id.in_(zone_ids),
+        ZoneVisit.state == VisitState.open,
+        ZoneVisit.started_at >= now - timedelta(days=1),
+        ZoneVisit.observed_at >= now - timedelta(seconds=WATCHED_SECONDS),
+    )
+    found: dict[int, list[ZoneVisit]] = {}
+    for visit in db.scalars(query.order_by(ZoneVisit.started_at)):
+        found.setdefault(visit.zone_id, []).append(visit)
+    return found
 
 
 def _open(db: Session, alert: Alert, *, notify: bool) -> None:
@@ -125,6 +158,111 @@ def _open_if_empty(db: Session, zone: Zone, now: datetime, *, notify: bool) -> N
             period_id=period.id,
             subject=zone.name,
             source=period.source,
+            started_at=since,
+            opened_at=now,
+        ),
+        notify=notify,
+    )
+
+
+def check_queues(db: Session, now: datetime, *, notify: bool = True) -> None:
+    cameras = [camera.id for camera in active_cameras(db)]
+    zones = {
+        zone.id: zone
+        for zone in db.scalars(select(Zone).where(Zone.kind == ZoneKind.queue, Zone.camera_id.in_(cameras)))
+    }
+    watched = watched_cameras(db, now)
+    still_open = set()
+    for alert in _open_alerts(db, AlertKind.queue_long):
+        zone = zones.get(alert.zone_id)
+        end = (EndReason.removed, now) if zone is None else _queue_end(db, alert, zone, now, watched)
+        if end is None:
+            still_open.add(alert.zone_id)
+        else:
+            _close(db, alert, *end, now, notify=notify)
+    current = open_visits(db, zones, now)
+    for zone in zones.values():
+        if zone.id not in still_open:
+            waiting = [visit for visit in current.get(zone.id, []) if is_fresh(visit, now)]
+            _open_queue(db, zone, waiting, now, notify=notify)
+    db.commit()
+
+
+def _last_long(visits: list[ZoneVisit], limit: int) -> datetime | None:
+    """Saat terakhir sedikitnya `limit` orang berada di antrean bersamaan."""
+    # Pada waktu yang sama, yang datang dihitung sebelum yang pergi.
+    events = sorted(
+        [(visit.started_at, 0) for visit in visits] + [(visit.until_at, 1) for visit in visits]
+    )
+    last, people = None, 0
+    for moment, leaves in events:
+        if leaves:
+            if people >= limit:
+                last = moment
+            people -= 1
+        else:
+            people += 1
+    return last
+
+
+def _queue_end(
+    db: Session, alert: Alert, zone: Zone, now: datetime, watched: set[int]
+) -> tuple[EndReason, datetime] | None:
+    """Alasan dan waktu antrean panjang berakhir, atau None jika masih berlangsung."""
+    query = select(ZoneVisit).where(
+        ZoneVisit.zone_id == zone.id,
+        ZoneVisit.started_at >= alert.started_at - timedelta(days=1),
+        ZoneVisit.until_at >= alert.started_at,
+    )
+    visits = list(db.scalars(query))
+    last = _last_long(visits, zone.queue_limit) or alert.started_at
+    cut = any(
+        visit.state is VisitState.incomplete or (visit.state is VisitState.open and not is_fresh(visit, now))
+        for visit in visits
+        if visit.until_at >= last
+    )
+    end = None
+    if cut or not (zone.camera_id in watched or any(is_fresh(visit, now) for visit in visits)):
+        end = EndReason.unknown, last
+    elif now - last >= timedelta(seconds=QUEUE_SECONDS):
+        end = EndReason.normal, last
+    store = zone.camera.store
+    duty = duty_at(alert.started_at, store.opens_at, store.closes_at, store.timezone)
+    duty_end = duty[1] if duty else now
+    if duty_end <= (end[1] if end else now):
+        return EndReason.off_duty, duty_end
+    return end
+
+
+def _open_queue(db: Session, zone: Zone, waiting: list[ZoneVisit], now: datetime, *, notify: bool) -> None:
+    """`waiting` diurutkan dari yang paling lama datang."""
+    if len(waiting) < zone.queue_limit:
+        return
+    store = zone.camera.store
+    duty = duty_at(now, store.opens_at, store.closes_at, store.timezone)
+    if duty is None:
+        return
+    # Orang yang melengkapi batasnya.
+    last = waiting[zone.queue_limit - 1]
+    since = max(last.started_at, duty[0])
+    if last.until_at - since < timedelta(seconds=QUEUE_SECONDS):
+        return
+    known = db.scalar(select(Alert).where(Alert.zone_id == zone.id, Alert.started_at == since).limit(1))
+    if known is not None:
+        # Database sempat mati, jadi datanya terlihat berhenti padahal pengamatannya berlanjut.
+        if known.end_reason is EndReason.unknown and known.ended_at is not None and last.until_at > known.ended_at:
+            known.ended_at = known.end_reason = None
+        return
+    _open(
+        db,
+        Alert(
+            store_id=zone.store_id,
+            kind=AlertKind.queue_long,
+            camera_id=zone.camera_id,
+            zone_id=zone.id,
+            subject=zone.name,
+            source=last.source,
+            people=len(waiting),
             started_at=since,
             opened_at=now,
         ),

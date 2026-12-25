@@ -26,6 +26,7 @@ def _split(start_ms: int, end_ms: int) -> list[tuple[int, int]]:
 class _Hour:
     def __init__(self) -> None:
         self.observed_ms = 0
+        self.last_ms = 0
         self.cells = [0] * (COLUMNS * ROWS)
 
 
@@ -58,7 +59,9 @@ class Heatmap:
 
     def _add(self, frame: Frame, last_ms: int) -> None:
         for hour, length in _split(last_ms, frame.t_ms):
-            self._hours.setdefault(hour, _Hour()).observed_ms += length
+            data = self._hours.setdefault(hour, _Hour())
+            data.observed_ms += length
+            data.last_ms = min(frame.t_ms, hour + HOUR_MS)
         cells = []
         for x, y in (track.foot for track in frame.tracks):
             column = min(max(int(x * COLUMNS), 0), COLUMNS - 1)
@@ -70,4 +73,5 @@ class Heatmap:
 
     def _row(self, hour: int) -> CameraHourRow:
         data = self._hours[hour]
-        return CameraHourRow(hour, self._run, data.observed_ms / 1000, tuple(ms / 1000 for ms in data.cells))
+        cells = tuple(ms / 1000 for ms in data.cells)
+        return CameraHourRow(hour, self._run, data.observed_ms / 1000, cells, data.last_ms)

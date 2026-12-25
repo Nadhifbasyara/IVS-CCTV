@@ -1,6 +1,7 @@
 import itertools
 import os
 from concurrent.futures import CancelledError
+from datetime import timedelta
 
 import psycopg
 import pytest
@@ -293,13 +294,14 @@ def make_crossing(db):
 def make_hour(db):
     number = itertools.count(1)
 
-    def make(camera, hour, observed_seconds=3600, cells=None, source="sample"):
+    def make(camera, hour, observed_seconds=3600, cells=None, source="sample", observed_at=None):
         row = CameraHour(
             camera_id=camera.id,
             source=source,
             hour=hour,
             run=f"uji-{next(number)}",
             observed_seconds=observed_seconds,
+            observed_at=observed_at or hour + timedelta(seconds=observed_seconds),
             cells=cells or [0.0] * 576,
         )
         db.add(row)

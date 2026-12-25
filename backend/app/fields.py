@@ -1,10 +1,11 @@
 """Jenis isian yang dipakai beberapa endpoint, dan pesan kesalahannya."""
 
 import re
+from datetime import date
 from typing import Annotated
 from zoneinfo import available_timezones
 
-from fastapi import Request
+from fastapi import Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, StringConstraints
@@ -53,6 +54,13 @@ def _timezone(value: str) -> str:
     return value
 
 
+def _day(value: date) -> date:
+    if not 2000 <= value.year <= 2100:
+        raise ValueError("Tanggal tidak valid")
+    return value
+
+
+Day = Annotated[date, AfterValidator(_day), Query()]
 Username = Annotated[str, AfterValidator(_username)]
 Timezone = Annotated[str, AfterValidator(_timezone)]
 NewPassword = Annotated[str, AfterValidator(_password)]

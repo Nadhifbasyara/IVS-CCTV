@@ -141,7 +141,7 @@ def queue_messages(db: Session, alert: Alert, event: MessageEvent, now: datetime
     if event is MessageEvent.opened:
         linked = select(User).where(User.active, User.telegram_enabled, User.telegram_chat_id.is_not(None))
         users = [user.id for user in db.scalars(linked) if _may_receive(user, alert)]
-    elif alert.end_reason in (EndReason.filled, EndReason.online):
+    elif alert.end_reason in (EndReason.filled, EndReason.online, EndReason.normal):
         # Yang masih menunggu ikut diantrekan. Pesannya baru dikirim setelah pesan pembukanya sampai.
         users = db.scalars(
             select(AlertMessage.user_id).where(
@@ -169,6 +169,12 @@ def message_text(alert: Alert, event: str) -> str:
             text = f"{alert.subject} kosong {minutes(alert.opened_at)} menit, sejak {since}"
         else:
             text = f"{alert.subject} terisi kembali, kosong selama {minutes(alert.ended_at)} menit"
+    elif alert.kind is AlertKind.queue_long:
+        name = alert.subject if alert.subject.lower().startswith("antrean") else f"Antrean {alert.subject}"
+        if event == MessageEvent.opened:
+            text = f"{name} {alert.people} orang, sejak {since}"
+        else:
+            text = f"{name} kembali normal setelah {minutes(alert.ended_at)} menit"
     else:
         name = alert.subject if alert.subject.lower().startswith("kamera") else f"Kamera {alert.subject}"
         if event == MessageEvent.opened:
