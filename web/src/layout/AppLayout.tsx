@@ -1,21 +1,33 @@
-import { Cctv, CircleUserRound, LogOut, Menu as MenuIcon, MonitorPlay, Store, Users, type LucideIcon } from 'lucide-react'
+import { Bell, Cctv, CircleUserRound, LogOut, Menu as MenuIcon, MonitorPlay, Store, Users, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { AlertBar } from '../alerts/AlertBar'
 import { errorMessage } from '../api/client'
-import type { Analytics, Role } from '../api/types'
+import type { Alert, Analytics, Role } from '../api/types'
 import { useApi } from '../api/useApi'
 import { useSession, useSessionState } from '../session/session'
 
 const STATUS_REFRESH_MS = 10_000
+const ALERTS_REFRESH_MS = 5_000
+const NO_ALERTS: Alert[] = []
 
-/** Null jika status analitik belum atau tidak bisa diketahui. */
-export type LayoutContext = { analytics: Analytics | null }
+export type LayoutContext = {
+  /** Null jika status analitik belum atau tidak bisa diketahui. */
+  analytics: Analytics | null
+  /** Alert yang masih terbuka di toko ini. */
+  alerts: Alert[]
+  unread: number
+  reloadUnread: () => Promise<void>
+  /** Waktu alert terakhir diambil, untuk menghitung lamanya. */
+  now: Date
+}
 
 type Item = { to: string; label: string; icon: LucideIcon; roles: Role[] }
 
 const ALL: Role[] = ['superadmin', 'admin', 'employee']
 const MENU: Item[] = [
   { to: '/live', label: 'Live', icon: MonitorPlay, roles: ALL },
+  { to: '/alert', label: 'Alert', icon: Bell, roles: ALL },
   { to: '/pengaturan/kamera', label: 'Kamera', icon: Cctv, roles: ['superadmin', 'admin'] },
   { to: '/pengaturan/pengguna', label: 'Pengguna', icon: Users, roles: ['superadmin', 'admin'] },
   { to: '/toko', label: 'Semua toko', icon: Store, roles: ['superadmin'] },
@@ -35,6 +47,16 @@ export function AppLayout() {
 function SignedIn() {
   const { user, store, stores, setStoreId, logout } = useSession()
   const { data: status } = useApi<{ analytics: Analytics }>('/status', STATUS_REFRESH_MS)
+  const alertsPath = store && `/stores/${store.id}/alerts`
+  const { data: openAlerts, updatedAt } = useApi<Alert[]>(alertsPath && `${alertsPath}?open=true`, ALERTS_REFRESH_MS)
+  const { data: unreadCount, reload: reloadUnread } = useApi<{ count: number }>(
+    alertsPath && `${alertsPath}/unread`,
+    ALERTS_REFRESH_MS,
+  )
+  const [openedAt] = useState(() => new Date())
+  const alerts = openAlerts ?? NO_ALERTS
+  const unread = unreadCount?.count ?? 0
+  const now = updatedAt ?? openedAt
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -102,6 +124,12 @@ function SignedIn() {
           {MENU.filter((item) => item.roles.includes(user.role)).map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} onClick={() => setOpen(false)}>
               <Icon size={18} aria-hidden /> {label}
+              {to === '/alert' && unread > 0 && (
+                <span className="unread">
+                  {unread > 99 ? '99+' : unread}
+                  <span className="visually-hidden"> belum dibaca</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -118,7 +146,8 @@ function SignedIn() {
             {logoutError}
           </p>
         )}
-        <Outlet context={{ analytics } satisfies LayoutContext} />
+        {store && openAlerts && <AlertBar key={store.id} open={alerts} now={now} timezone={store.timezone} />}
+        <Outlet context={{ analytics, alerts, unread, reloadUnread, now } satisfies LayoutContext} />
       </main>
     </div>
   )

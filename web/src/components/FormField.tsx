@@ -19,7 +19,11 @@ export function FormField({ label, hint, value, onChange, ...input }: Props) {
         aria-describedby={hint && `${id}-hint`}
         // Tanpa ini pesannya memakai bahasa browser.
         onInvalid={({ currentTarget: field }) => {
-          if (field.validity.valueMissing) field.setCustomValidity(`${label} belum diisi`)
+          const { valueMissing, rangeUnderflow, rangeOverflow, stepMismatch, badInput } = field.validity
+          if (valueMissing || badInput) field.setCustomValidity(`${label} belum diisi`)
+          else if (rangeUnderflow || rangeOverflow || stepMismatch) {
+            field.setCustomValidity(`Isi angka bulat ${field.min} sampai ${field.max}`)
+          }
         }}
         onChange={(event) => {
           event.target.setCustomValidity('')

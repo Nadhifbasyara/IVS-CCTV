@@ -386,10 +386,101 @@ button.menu-button,
   }
 }
 
+/* Alert */
+
+.unread {
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--bg);
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+
+.alert-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.alert-bar ul {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-bar li,
+.alert-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.alert-bar li {
+  padding: 4px 0;
+}
+
+.alert-bar li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.alert-bar li a {
+  flex: none;
+}
+
+.alert-more {
+  gap: 16px;
+}
+
+/* Alert mengambil tempat di atas video, jadi videonya mengecil supaya tetap muat. */
+.page:has(> .alert-bar) .live {
+  --chrome: 290px;
+}
+
+.alerts,
+.alerts section,
+.alert-day {
+  display: grid;
+  justify-items: stretch;
+  gap: 12px;
+}
+
+.alerts {
+  gap: 24px;
+}
+
+.alerts .page-title {
+  margin: 0;
+}
+
+.alerts h3 {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.alerts > button {
+  justify-self: start;
+}
+
 /* Live */
 
 .app > .page:has(> .live) {
   display: grid;
+  align-content: start;
   max-width: none;
 }
 
@@ -634,6 +725,24 @@ button.menu-button,
   stroke: rgb(0 0 0 / 0.75);
   font-weight: 600;
   paint-order: stroke;
+}
+
+/* Area kerja: warna selalu didampingi teks. */
+.zone-empty .zone-line {
+  stroke: var(--danger);
+}
+
+.zone-empty .zone-name {
+  fill: var(--danger);
+}
+
+.zone-unknown .zone-line {
+  stroke: var(--muted);
+  stroke-dasharray: 6 4;
+}
+
+.zone-unknown .zone-name {
+  fill: var(--muted);
 }
 
 /* Warna kotak orang. Dibaca overlay.ts. */
@@ -950,6 +1059,12 @@ dialog::backdrop {
 
 .zone-side p {
   margin: 0;
+}
+
+.hours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .zone-side fieldset {

@@ -66,7 +66,26 @@ function useStill(cameraId: number) {
   return { image, error, busy, retake }
 }
 
-type Editing = { id: number | null; name: string; draft: Draft }
+/** Isian formulir untuk area kerja. */
+type Settings = { alertMinutes: string; waitSeconds: string; followStore: boolean; starts: string; ends: string }
+type Editing = { id: number | null; name: string; draft: Draft; settings: Settings }
+
+const NEW_SETTINGS: Settings = { alertMinutes: '5', waitSeconds: '10', followStore: true, starts: '', ends: '' }
+
+const settingsOf = (zone: Zone): Settings => ({
+  alertMinutes: String(zone.alert_after_minutes),
+  waitSeconds: String(zone.empty_after_seconds),
+  followStore: zone.starts_at === null,
+  starts: zone.starts_at?.slice(0, 5) ?? '',
+  ends: zone.ends_at?.slice(0, 5) ?? '',
+})
+
+const settingsBody = ({ alertMinutes, waitSeconds, followStore, starts, ends }: Settings) => ({
+  alert_after_minutes: Number(alertMinutes),
+  empty_after_seconds: Number(waitSeconds),
+  starts_at: followStore ? null : starts,
+  ends_at: followStore ? null : ends,
+})
 
 function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
   const { data, error, reload, update } = useApi<Zone[]>(`/stores/${storeId}/zones`)
@@ -76,7 +95,7 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
   const [deleting, setDeleting] = useState<Zone | null>(null)
   const zones = data?.filter((zone) => zone.camera_id === camera.id)
 
-  const start = (kind: ZoneKind) => setEditing({ id: null, name: '', draft: { kind, points: [], closed: false } })
+  const start = (kind: ZoneKind) => setEditing({ id: null, name: '', draft: { kind, points: [], closed: false }, settings: NEW_SETTINGS })
   const change = (edit: (draft: Draft) => Draft) => {
     // Yang sedang dikirim tidak boleh berbeda dari yang terlihat.
     if (!saving) setEditing((current) => current && { ...current, draft: edit(current.draft) })
@@ -91,13 +110,14 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [canCancel])
 
-  const save = async ({ id, name, draft: { kind, points } }: Editing) => {
+  const save = async ({ id, name, draft: { kind, points }, settings }: Editing) => {
+    const extra = kind === 'work_area' ? settingsBody(settings) : {}
     setSaving(true)
     try {
       const saved =
         id === null
-          ? await api<Zone>('POST', `/cameras/${camera.id}/zones`, { name, kind, points })
-          : await api<Zone>('PATCH', `/zones/${id}`, { name, points })
+          ? await api<Zone>('POST', `/cameras/${camera.id}/zones`, { name, kind, points, ...extra })
+          : await api<Zone>('PATCH', `/zones/${id}`, { name, points, ...extra })
       update((all) => [...all.filter((zone) => zone.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)))
       setEditing(null)
     } finally {
@@ -151,6 +171,7 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
             canDraw={still.image !== null}
             saving={saving}
             onName={(name) => setEditing({ ...editing, name })}
+            onSettings={(settings) => setEditing({ ...editing, settings })}
             onDraft={change}
             onCancel={cancel}
             onSave={() => save(editing)}
@@ -184,7 +205,7 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
                       aria-label={`Ubah ${zone.name}`}
                       onClick={() => {
                         const { id, name, kind, points } = zone
-                        setEditing({ id, name, draft: { kind, points, closed: true } })
+                        setEditing({ id, name, draft: { kind, points, closed: true }, settings: settingsOf(zone) })
                       }}
                     >
                       Ubah
@@ -210,7 +231,10 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
             update((all) => all.filter(({ id }) => id !== deleting.id))
           }}
         >
-          <p>Zona “{deleting.name}” akan dihapus dan tidak bisa dikembalikan.</p>
+          <p>
+            Zona “{deleting.name}” akan dihapus dan tidak bisa dikembalikan.
+            {deleting.kind === 'work_area' && ' Riwayat statusnya ikut terhapus. Riwayat alert tetap ada.'}
+          </p>
         </DialogForm>
       )}
     </>
@@ -229,12 +253,14 @@ type FormProps = {
   canDraw: boolean
   saving: boolean
   onName: (name: string) => void
+  onSettings: (settings: Settings) => void
   onDraft: (update: (draft: Draft) => Draft) => void
   onCancel: () => void
   onSave: () => Promise<void>
 }
 
-function ZoneForm({ editing: { id, name, draft }, canDraw, saving, onName, onDraft, onCancel, onSave }: FormProps) {
+function ZoneForm({ editing, canDraw, saving, onName, onSettings, onDraft, onCancel, onSave }: FormProps) {
+  const { id, name, draft, settings } = editing
   const form = useSubmit(onSave)
   const label = KIND_LABEL[draft.kind]
   return (
@@ -251,6 +277,7 @@ function ZoneForm({ editing: { id, name, draft }, canDraw, saving, onName, onDra
       {draft.kind === 'door' && <p className="muted">Panah menunjuk ke arah masuk.</p>}
       <fieldset disabled={saving}>
         <FormField label="Nama" value={name} onChange={onName} maxLength={100} autoComplete="off" required />
+        {draft.kind === 'work_area' && <WorkAreaFields settings={settings} onChange={onSettings} />}
         {canDraw && (
           <div className="actions">
             {draft.kind !== 'door' && !draft.closed && (
@@ -290,5 +317,49 @@ function ZoneForm({ editing: { id, name, draft }, canDraw, saving, onName, onDra
         </div>
       </fieldset>
     </form>
+  )
+}
+
+function WorkAreaFields({ settings, onChange }: { settings: Settings; onChange: (settings: Settings) => void }) {
+  const set = (key: keyof Settings) => (value: string) => onChange({ ...settings, [key]: value })
+  return (
+    <>
+      <FormField
+        label="Beri tahu setelah kosong (menit)"
+        type="number"
+        min={1}
+        max={120}
+        value={settings.alertMinutes}
+        onChange={set('alertMinutes')}
+        required
+      />
+      <FormField
+        label="Waktu tunggu (detik)"
+        type="number"
+        min={5}
+        max={60}
+        hint="Area baru dianggap kosong setelah tidak ada orang selama ini"
+        value={settings.waitSeconds}
+        onChange={set('waitSeconds')}
+        required
+      />
+      <div className="field" role="group" aria-label="Jam kerja">
+        <span>Jam kerja</span>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.followStore}
+            onChange={(event) => onChange({ ...settings, followStore: event.target.checked })}
+          />
+          Ikuti jam buka toko
+        </label>
+        {!settings.followStore && (
+          <div className="hours">
+            <FormField label="Jam mulai" type="time" value={settings.starts} onChange={set('starts')} required />
+            <FormField label="Jam selesai" type="time" value={settings.ends} onChange={set('ends')} required />
+          </div>
+        )}
+      </div>
+    </>
   )
 }

@@ -43,4 +43,6 @@ export async function openCamera(page: Page, name: string) {
   await page.goto('/live')
   await page.getByRole('link', { name: `Perbesar ${name}` }).click()
   await expect(page).toHaveURL(/\/live\/\d+$/)
+  // Alamatnya berganti sedikit lebih dulu daripada isinya.
+  await expect(page.locator('.live-single')).toBeVisible()
 }

@@ -2,7 +2,7 @@ import { Maximize2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import type { Camera, Zone } from '../api/types'
+import type { Camera, WorkArea, Zone } from '../api/types'
 import { PeopleCount } from '../components/PeopleCount'
 import { ZoneLayer } from '../zones/ZoneLayer'
 import { connectBoxes } from './boxes'
@@ -25,6 +25,9 @@ function savedDelay(cameraId: number): number {
 type Props = {
   camera: Camera
   zones: Zone[]
+  areas: WorkArea[]
+  /** Waktu status area terakhir diambil. */
+  now: Date
   showBoxes: boolean
   showZones: boolean
   /** Fungsinya harus tetap sama di setiap render. */
@@ -36,7 +39,7 @@ type Props = {
 }
 
 /** Pasang `key={camera.id}` supaya pengaturan kamera lain tidak terbawa. */
-export function LivePlayer({ camera, zones, showBoxes, showZones, onStatus, enlargeTo, showSpecs }: Props) {
+export function LivePlayer({ camera, zones, areas, now, showBoxes, showZones, onStatus, enlargeTo, showSpecs }: Props) {
   const cameraId = camera.id
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -142,7 +145,14 @@ export function LivePlayer({ camera, zones, showBoxes, showZones, onStatus, enla
         <video ref={videoRef} autoPlay muted playsInline />
         <canvas ref={canvasRef} />
         {showZones && info && info.width > 0 && (
-          <ZoneLayer zones={zones} width={info.width} height={info.height} labels={!enlargeTo} />
+          <ZoneLayer
+            zones={zones}
+            areas={areas}
+            now={now}
+            width={info.width}
+            height={info.height}
+            labels={!enlargeTo}
+          />
         )}
         {notice && (
           <p className="live-notice" role="status">

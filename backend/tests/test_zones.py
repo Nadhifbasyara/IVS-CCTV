@@ -202,3 +202,13 @@ def test_deleting_zone_keeps_alert(client, db, shop, area, make_period):
     assert db.query(WorkAreaPeriod).count() == 0
     db.refresh(alert)
     assert (alert.subject, alert.zone_id, alert.period_id) == ("Kasir", None, None)
+
+
+def test_create_work_area_with_settings(client, shop):
+    url = f"/api/cameras/{shop[1].id}/zones"
+    hours = {"starts_at": "08:00:00", "ends_at": "17:00:00"}
+    settings = {"alert_after_minutes": 3, "empty_after_seconds": 20, **hours}
+    created = client.post(url, json=body(kind="work_area", **settings))
+    assert created.status_code == 201 and settings.items() <= created.json().items()
+    assert client.post(url, json=body(name="B", kind="work_area", starts_at="08:00")).status_code == 422
+    assert client.post(url, json=body(name="C", alert_after_minutes=3)).status_code == 422

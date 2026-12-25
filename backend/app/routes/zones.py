@@ -12,7 +12,6 @@ from app.models import Zone, ZoneKind
 from app.zones import check_shape
 
 NAME_TAKEN = "Nama zona sudah dipakai di toko ini"
-WORK_AREA_SETTINGS = {"alert_after_minutes", "empty_after_seconds", "starts_at", "ends_at"}
 
 router = APIRouter(prefix="/api")
 
@@ -20,21 +19,24 @@ Coordinate = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Points = list[tuple[Coordinate, Coordinate]]
 
 
-class ZoneIn(BaseModel):
+class WorkAreaSettings(BaseModel):
+    alert_after_minutes: Annotated[int, Field(ge=1, le=120)] = 5
+    empty_after_seconds: Annotated[int, Field(ge=5, le=60)] = 10
+    starts_at: time | None = None
+    ends_at: time | None = None
+
+
+class ZoneIn(WorkAreaSettings):
     name: Name
     kind: ZoneKind
     points: Points
 
 
-class ZoneChanges(BaseModel):
+class ZoneChanges(WorkAreaSettings):
     """Hanya isian yang dikirim yang diubah."""
 
     name: Name = ""
     points: Points = []
-    alert_after_minutes: Annotated[int, Field(ge=1, le=120)] = 5
-    empty_after_seconds: Annotated[int, Field(ge=5, le=60)] = 10
-    starts_at: time | None = None
-    ends_at: time | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -65,6 +67,15 @@ def _check(kind: ZoneKind, points: Points) -> None:
         raise HTTPException(422, str(error)) from None
 
 
+def _change(zone: Zone, changes: dict[str, Any]) -> None:
+    if zone.kind is not ZoneKind.work_area and changes.keys() & WorkAreaSettings.model_fields.keys():
+        raise HTTPException(422, "Pengaturan ini hanya untuk area kerja")
+    for field, value in changes.items():
+        setattr(zone, field, value)
+    if (zone.starts_at is None) != (zone.ends_at is None):
+        raise HTTPException(422, "Isi jam mulai dan jam selesai, atau kosongkan keduanya")
+
+
 @router.get("/stores/{store_id}/zones")
 def list_zones(store_id: int, user: CurrentUser, db: Db) -> list[ZoneOut]:
     store = get_store(db, user, store_id, manage=False)
@@ -75,7 +86,8 @@ def list_zones(store_id: int, user: CurrentUser, db: Db) -> list[ZoneOut]:
 def create_zone(camera_id: int, body: ZoneIn, user: CurrentUser, db: Db) -> ZoneOut:
     camera = get_camera(db, user, camera_id, manage=True)
     _check(body.kind, body.points)
-    zone = Zone(store_id=camera.store_id, camera_id=camera.id, name=body.name, kind=body.kind, points=body.points)
+    zone = Zone(store_id=camera.store_id, camera_id=camera.id, kind=body.kind)
+    _change(zone, body.model_dump(exclude_unset=True, exclude={"kind"}))
     db.add(zone)
     commit_unique(db, NAME_TAKEN)
     return ZoneOut.model_validate(zone)
@@ -87,12 +99,7 @@ def change_zone(zone_id: int, body: ZoneChanges, user: CurrentUser, db: Db) -> Z
     changes = body.model_dump(exclude_unset=True)
     if "points" in changes:
         _check(zone.kind, changes["points"])
-    if zone.kind is not ZoneKind.work_area and changes.keys() & WORK_AREA_SETTINGS:
-        raise HTTPException(422, "Pengaturan ini hanya untuk area kerja")
-    for field, value in changes.items():
-        setattr(zone, field, value)
-    if (zone.starts_at is None) != (zone.ends_at is None):
-        raise HTTPException(422, "Isi jam mulai dan jam selesai, atau kosongkan keduanya")
+    _change(zone, changes)
     commit_unique(db, NAME_TAKEN)
     return ZoneOut.model_validate(zone)
 

@@ -1,7 +1,7 @@
 import { ArrowLeft, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useOutletContext, useParams } from 'react-router'
-import type { Camera, StoreInfo, Zone } from '../api/types'
+import type { Camera, StoreInfo, WorkArea, Zone } from '../api/types'
 import { useApi } from '../api/useApi'
 import { CameraStatus } from '../components/CameraStatus'
 import { PeopleCount } from '../components/PeopleCount'
@@ -18,17 +18,22 @@ import { useSession } from '../session/session'
 
 const REFRESH_MS = 10_000
 const ZONES_REFRESH_MS = 30_000
+const AREAS_REFRESH_MS = 5_000
 const GRID_KEY = 'ivs.grid'
 
 type OnStatus = (id: number, status: PlayerStatus | undefined) => void
 
 export function LivePage() {
   const { store, user } = useSession()
-  const { analytics } = useOutletContext<LayoutContext>()
+  const { analytics, now } = useOutletContext<LayoutContext>()
   const { cameraId } = useParams()
   const { data, updatedAt, error, reload } = useApi<Camera[]>(store && `/stores/${store.id}/cameras`, REFRESH_MS)
   // Jika gagal diambil, video tetap berjalan tanpa zona.
   const { data: zones } = useApi<Zone[]>(store && `/stores/${store.id}/zones`, ZONES_REFRESH_MS)
+  const { data: areas, updatedAt: areasAt, error: areasError } = useApi<WorkArea[]>(
+    store && `/stores/${store.id}/work-areas`,
+    AREAS_REFRESH_MS,
+  )
   const [showBoxes, setShowBoxes] = useSavedFlag('ivs.showBoxes')
   const [showZones, setShowZones] = useSavedFlag('ivs.showZones')
   const [players, setPlayers] = useState<Players>({})
@@ -80,6 +85,9 @@ export function LivePage() {
   const view = (camera: Camera) => ({
     camera,
     zones: (zones ?? []).filter((zone) => zone.camera_id === camera.id),
+    // Status lama tidak ditampilkan sebagai status sekarang.
+    areas: (areas ?? []).map((area) => (areasError ? { ...area, status: 'unknown' as const } : area)),
+    now: areasAt ?? now,
     showBoxes,
     showZones,
     onStatus,

@@ -84,7 +84,7 @@ export function CamerasPage() {
             await reload()
           }}
         >
-          <p>Kamera “{open.camera.name}” akan dihapus dan tidak bisa dikembalikan. Zona di kamera ini ikut terhapus.</p>
+          <p>Kamera “{open.camera.name}” akan dihapus dan tidak bisa dikembalikan. Zona di kamera ini dan riwayat status area kerjanya ikut terhapus. Riwayat alert tetap ada.</p>
         </DialogForm>
       )}
     </>

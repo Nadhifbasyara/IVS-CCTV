@@ -8,7 +8,9 @@ export default function teardown() {
   const users = `SELECT id FROM users WHERE username ~ '${CREATED}' OR store_id IN (${stores})`
   const sql = `
     DELETE FROM login_sessions WHERE user_id IN (${users});
+    DELETE FROM alerts WHERE subject ~ '${CREATED}' OR store_id IN (${stores});
     DELETE FROM users WHERE id IN (${users});
+    DELETE FROM zones WHERE name ~ '${CREATED}';
     DELETE FROM cameras WHERE name ~ '${CREATED}' OR store_id IN (${stores});
     DELETE FROM stores WHERE id IN (${stores});`
   compose(['exec', '-T', 'db', 'psql', '-qU', 'ivs', '-d', 'ivs', '-v', 'ON_ERROR_STOP=1', '-c', sql])

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from './layout/AppLayout'
 import { Only } from './layout/Only'
 import { AccountPage } from './pages/AccountPage'
+import { AlertsPage } from './pages/AlertsPage'
 import { CamerasPage } from './pages/CamerasPage'
 import { LivePage } from './pages/LivePage'
 import { LoginPage } from './pages/LoginPage'
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route element={<AppLayout />}>
             <Route path="/live/:cameraId?" element={<LivePage />} />
+            <Route path="/alert" element={<AlertsPage />} />
             <Route path="/pengaturan/kamera" element={<Only roles={['superadmin', 'admin']}><CamerasPage /></Only>} />
             <Route path="/pengaturan/kamera/:cameraId/zona" element={<Only roles={['superadmin', 'admin']}><ZonesPage /></Only>} />
             <Route path="/pengaturan/pengguna" element={<Only roles={['superadmin', 'admin']}><UsersPage /></Only>} />

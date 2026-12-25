@@ -35,4 +35,38 @@ export type Point = [number, number]
 
 export type ZoneKind = 'door' | 'table' | 'queue' | 'work_area'
 
-export type Zone = { id: number; camera_id: number; name: string; kind: ZoneKind; points: Point[] }
+export type Zone = {
+  id: number
+  camera_id: number
+  name: string
+  kind: ZoneKind
+  points: Point[]
+  /** Empat isian ini hanya berlaku untuk area kerja. Tanpa jam, mengikuti jam buka toko. */
+  alert_after_minutes: number
+  empty_after_seconds: number
+  starts_at: string | null
+  ends_at: string | null
+}
+
+export type WorkArea = {
+  zone_id: number
+  camera_id: number
+  name: string
+  status: 'occupied' | 'empty' | 'unknown'
+  since: string | null
+  on_duty: boolean
+}
+
+export type Alert = {
+  id: number
+  kind: 'area_empty' | 'camera_offline'
+  /** Nama zona atau kamera saat alert dibuat. */
+  subject: string
+  camera_id: number | null
+  sample: boolean
+  started_at: string
+  opened_at: string
+  ended_at: string | null
+  end_reason: 'filled' | 'unknown' | 'off_duty' | 'online' | 'removed' | null
+  read_at: string | null
+}

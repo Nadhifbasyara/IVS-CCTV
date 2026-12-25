@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Point, Zone, ZoneKind } from '../api/types'
+import { areaText } from '../alerts/text'
+import type { Point, WorkArea, Zone, ZoneKind } from '../api/types'
 import { doorArrow, labelAnchor } from './shape'
 
 const ARROW = 28
@@ -11,13 +12,17 @@ type LayerProps = {
   /** Ukuran gambar video. */
   width: number
   height: number
+  /** Di grid namanya disembunyikan, kecuali area kerja yang kosong selama jam kerja. */
   labels: boolean
+  /** Status area kerja, dan waktu status itu diambil. */
+  areas?: WorkArea[]
+  now?: Date
   /** Isi tambahan. `unit` adalah panjang satu piksel layar di dalam SVG. */
   children?: (unit: number) => ReactNode
 }
 
 /** Zona di atas gambar kamera. Ukuran teks dan panah tetap, berapa pun lebar videonya. */
-export function ZoneLayer({ zones, width, height, labels, children }: LayerProps) {
+export function ZoneLayer({ zones, width, height, labels, areas = [], now, children }: LayerProps) {
   const ref = useRef<SVGSVGElement>(null)
   const [unit, setUnit] = useState(1)
 
@@ -33,12 +38,21 @@ export function ZoneLayer({ zones, width, height, labels, children }: LayerProps
 
   return (
     <svg ref={ref} className="zones" viewBox={`0 0 ${width} ${height}`}>
-      {zones.map(({ id, name, kind, points }) => (
-        <g key={id} data-zone={name}>
-          <ZoneShape kind={kind} points={points} closed width={width} height={height} unit={unit} />
-          {labels && <ZoneName name={name} at={labelAnchor(points)} width={width} height={height} unit={unit} />}
-        </g>
-      ))}
+      {zones.map(({ id, name, kind, points }) => {
+        const area = areas.find(({ zone_id }) => zone_id === id)
+        const needsAttention = area?.status === 'empty' && area.on_duty
+        // Nama diambil dari zona, supaya sama dengan yang baru saja diganti.
+        const text = area && now ? areaText({ ...area, name }, now) : name
+        const state = needsAttention ? 'zone-empty' : area?.status === 'unknown' ? 'zone-unknown' : undefined
+        return (
+          <g key={id} data-zone={name} className={state}>
+            <ZoneShape kind={kind} points={points} closed width={width} height={height} unit={unit} />
+            {(labels || needsAttention) && (
+              <ZoneName name={text} at={labelAnchor(points)} width={width} height={height} unit={unit} />
+            )}
+          </g>
+        )
+      })}
       {children?.(unit)}
     </svg>
   )
