@@ -1,6 +1,6 @@
 # Rancangan Fase 5: Analitik Pelanggan dan Pegawai
 
-Tanggal: 25 Desember 2026. Status: **menunggu persetujuan Nadhif**. Melengkapi [`rancangan.md`](rancangan.md). Kalau berbeda, dokumen ini yang berlaku untuk Fase 5.
+Tanggal: 25 Desember 2026. Status: **disetujui Nadhif 25 Desember 2026**. Melengkapi [`rancangan.md`](rancangan.md). Kalau berbeda, dokumen ini yang berlaku untuk Fase 5.
 
 Tanda **[usulan]** berarti pilihan Claude yang boleh diubah. Semua angka batas adalah usulan awal dan bisa diatur.
 
