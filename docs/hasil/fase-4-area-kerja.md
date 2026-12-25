@@ -1,6 +1,6 @@
 # Hasil Fase 4: Area Kerja dan Alert
 
-Diuji pada 25 Desember 2026 di laptop, dengan mesin analitik, backend, database, MediaMTX, dan Chrome yang sebenarnya. Kamera berasal dari video yang diputar ulang, dan orangnya data contoh yang geraknya sudah dijadwalkan. **Telegram asli belum diuji**, karena token botnya belum ada.
+Diuji pada 25 Desember 2026 di laptop, dengan mesin analitik, backend, database, MediaMTX, dan Chrome yang sebenarnya. Kamera berasal dari video yang diputar ulang, dan orangnya data contoh yang geraknya sudah dijadwalkan. Pengiriman alert ke Telegram asli berhasil pada satu kali uji.
 
 ## Tampilan
 
@@ -9,6 +9,7 @@ Diuji pada 25 Desember 2026 di laptop, dengan mesin analitik, backend, database,
 | ![Live](gambar/fase-4-live.png) | Alert tampil di atas halaman Live, dan area yang kosong diberi warna serta teks |
 | ![Alert](gambar/fase-4-alert.png) | Alert yang masih berlangsung dan riwayatnya, beserta alasan selesainya |
 | ![Pegawai](gambar/fase-4-pegawai.png) | Garis waktu, persentase terisi, dan daftar kejadian kosong |
+| ![Telegram](gambar/fase-4-telegram.png) | Akun terhubung ke bot, lalu alert area kosong diterima |
 
 Area "Dapur" di gambar dibuat sementara untuk pengujian. Mesin baru mencatat sejak pukul 06.58, jadi waktu sebelumnya "tidak diketahui".
 
@@ -35,6 +36,17 @@ Ketelitian 0,05 detik berlaku untuk pencatatannya saja. Dengan deteksi orang yan
 | Backend mati 20 detik | Periode tidak terputus | Sesuai |
 | Database mati 20 detik | Periode tidak terputus, ditulis setelah database pulih | Sesuai |
 | Mesin analitik dihentikan | Status di Live menjadi "tidak diketahui" dalam 15 detik, bukan "kosong" | Sesuai |
+
+## Telegram asli
+
+Diuji satu kali dengan akun superadmin dan data contoh.
+
+| Yang dicoba | Hasil yang diharapkan | Hasil |
+|---|---|---|
+| Menghubungkan akun lewat tautan dan tombol Start | Bot membalas bahwa akun terhubung | Sesuai |
+| Area Kasir kosong 5 menit | Pesan alert diterima di Telegram | Sesuai, tercatat terkirim 1,1 detik setelah alert muncul |
+
+Pesan "terisi kembali", alert kamera, dan pengiriman ulang setelah internet putus belum dicoba dengan bot asli.
 
 ## Uji otomatis
 
