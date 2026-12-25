@@ -1,9 +1,22 @@
-"""Daftar kamera dan area kerja yang harus diproses, diambil dari backend."""
+"""Daftar kamera dan zona yang harus diproses, diambil dari backend."""
 
 import json
 import urllib.request
+from dataclasses import dataclass
 
 from ivs_engine.work_area import ZoneConfig
+
+
+@dataclass(frozen=True)
+class CameraConfig:
+    path: str
+    rtsp_url: str
+    modules: tuple[str, ...]
+    timezone: str
+
+    @property
+    def id(self) -> int:
+        return int(self.path.removeprefix("cam-"))
 
 
 def _get(backend_url: str, token: str, name: str) -> list[dict]:
@@ -12,17 +25,23 @@ def _get(backend_url: str, token: str, name: str) -> list[dict]:
         return json.load(response)
 
 
-def fetch_cameras(backend_url: str, token: str) -> dict[str, str]:
-    """Nama aliran dan alamat RTSP-nya di MediaMTX."""
-    return {camera["path"]: camera["rtsp_url"] for camera in _get(backend_url, token, "cameras")}
+def fetch_cameras(backend_url: str, token: str) -> dict[str, CameraConfig]:
+    """Kamera per nama aliran."""
+    return {
+        camera["path"]: CameraConfig(
+            camera["path"], camera["rtsp_url"], tuple(camera["modules"]), camera["timezone"]
+        )
+        for camera in _get(backend_url, token, "cameras")
+    }
 
 
 def fetch_zones(backend_url: str, token: str) -> dict[str, list[ZoneConfig]]:
-    """Area kerja per nama aliran."""
+    """Zona per nama aliran."""
     zones: dict[str, list[ZoneConfig]] = {}
     for zone in _get(backend_url, token, "zones"):
         points = tuple((x, y) for x, y in zone["points"])
-        zones.setdefault(zone["path"], []).append(ZoneConfig(zone["id"], points, zone["empty_after_seconds"] * 1000))
+        config = ZoneConfig(zone["id"], zone["kind"], points, zone["empty_after_seconds"] * 1000)
+        zones.setdefault(zone["path"], []).append(config)
     return zones
 
 

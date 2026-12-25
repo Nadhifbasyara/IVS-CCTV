@@ -1,0 +1,5 @@
+name: pegawai
+version: "1.0"
+contract: "2.0"
+description: Area kerja terisi atau kosong
+zones: [work_area]

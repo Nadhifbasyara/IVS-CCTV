@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from ivs_engine.packet import Box
+from ivs_engine.records import Period
 
 GAP_MS = 5_000
 
@@ -16,18 +17,10 @@ Points = Sequence[tuple[float, float]]
 @dataclass(frozen=True)
 class ZoneConfig:
     id: int
+    # door, table, queue, atau work_area.
+    kind: str
     points: tuple[tuple[float, float], ...]
     empty_after_ms: int
-
-
-@dataclass(frozen=True)
-class Period:
-    zone_id: int
-    status: str
-    started_ms: int
-    # Akhir status yang sudah pasti: orang terakhir terlihat, atau frame terakhir yang kosong.
-    until_ms: int
-    observed_ms: int
 
 
 def inside(points: Points, x: float, y: float) -> bool:

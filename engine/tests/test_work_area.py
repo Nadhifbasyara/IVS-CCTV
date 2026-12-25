@@ -104,7 +104,7 @@ def test_concave_area():
 
 
 def config(**changes):
-    return ZoneConfig(**({"id": 7, "points": SQUARE, "empty_after_ms": 10_000} | changes))
+    return ZoneConfig(**({"id": 7, "kind": "work_area", "points": SQUARE, "empty_after_ms": 10_000} | changes))
 
 
 def test_tracker_keeps_state_until_points_change():
