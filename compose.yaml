@@ -37,9 +37,17 @@ services:
   engine:
     build: ./engine
     restart: unless-stopped
-    depends_on: [mediamtx, backend]
+    depends_on:
+      mediamtx:
+        condition: service_started
+      backend:
+        condition: service_started
+      db:
+        condition: service_healthy
     environment:
       BACKEND_URL: http://backend:8000
+      # Status area kerja ditulis langsung, supaya tetap tercatat saat backend mati.
+      DATABASE_URL: postgresql://ivs:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}@db:5432/ivs
       INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
       MEDIA_TOKEN: ${MEDIA_TOKEN:?isi MEDIA_TOKEN di .env}
       ENGINE_MODE: ${ENGINE_MODE:-sample}

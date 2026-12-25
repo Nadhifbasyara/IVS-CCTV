@@ -9,7 +9,7 @@ WIDTH, HEIGHT = 0.1, 0.35
 SWING_X, SWING_Y = 0.08, 0.04
 # track_id, posisi tengah ayunan (kiri atas kotak), lama satu ayunan dalam detik
 PEOPLE = ((1, 0.12, 0.45, 14.0), (2, 0.42, 0.3, 19.0), (3, 0.75, 0.5, 11.0))
-LEAVING_ID, AWAY_SECONDS, CYCLE_SECONDS = 3, 10, 40
+LEAVING_ID, AWAY_SECONDS, CYCLE_SECONDS = 3, 90, 240
 
 
 def sample_boxes(path: str, t_ms: int) -> tuple[Box, ...]:

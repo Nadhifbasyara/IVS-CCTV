@@ -23,9 +23,9 @@ def test_sample_people_move_smoothly():
 
 
 def test_sample_person_leaves():
-    seconds = [3 in tracks("cam-1", t * 1000) for t in range(40)]
-    assert seconds.count(False) == 10
-    assert all({1, 2} <= tracks("cam-1", t * 1000).keys() for t in range(40))
+    seconds = [3 in tracks("cam-1", t * 1000) for t in range(240)]
+    assert seconds.count(False) == 90
+    assert all({1, 2} <= tracks("cam-1", t * 1000).keys() for t in range(240))
 
 
 def test_same_input_same_result_but_cameras_differ():

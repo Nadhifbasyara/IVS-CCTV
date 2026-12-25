@@ -10,15 +10,20 @@ import os
 import time
 from collections.abc import Callable
 
-from ivs_engine.cameras import changes, fetch_cameras
+import psycopg
+
+from ivs_engine.cameras import changes, fetch_cameras, fetch_zones
 from ivs_engine.marker import find_red_square
 from ivs_engine.packet import Box, BoxPacket
 from ivs_engine.pipeline import CameraPipeline, Gst
 from ivs_engine.publish import QUEUE_SIZE, publish, put_latest
+from ivs_engine.recorder import Recorder
 from ivs_engine.sample import sample_boxes
+from ivs_engine.work_area import AreaTracker
 
 REFRESH_SECONDS = 10
 RESTART_SECONDS = 1
+FLUSH_SECONDS = 1
 
 log = logging.getLogger("ivs_engine")
 
@@ -35,6 +40,12 @@ async def watch_camera(path: str, open_pipeline: Callable[[], CameraPipeline]) -
         await asyncio.sleep(RESTART_SECONDS)
 
 
+async def keep_recording(recorder: Recorder) -> None:
+    while True:
+        await asyncio.sleep(FLUSH_SECONDS)
+        await asyncio.to_thread(recorder.flush)
+
+
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     Gst.init(None)
@@ -47,6 +58,11 @@ async def main() -> None:
     offset_ms = int(os.environ.get("DEBUG_OFFSET_MS") or 0)
     log_packets = os.environ.get("LOG_PACKETS") == "1"
 
+    database_url = os.environ["DATABASE_URL"]
+    recorder = Recorder(lambda: psycopg.connect(database_url, autocommit=True, connect_timeout=5), mode)
+    # Kotak merah bukan orang, jadi mode marker tidak pernah punya area kerja.
+    areas = AreaTracker()
+
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[BoxPacket] = asyncio.Queue(maxsize=QUEUE_SIZE)
 
@@ -58,6 +74,8 @@ async def main() -> None:
             else:
                 box = find_red_square(image)
                 boxes = (box,) if box else ()
+            # Waktu asli, sebelum digeser DEBUG_OFFSET_MS.
+            recorder.put(areas.update(path, frame.t_ms, boxes))
             rtp = (frame.rtp + offset_ms * 90) % 2**32
             packet = BoxPacket(path, frame.t_ms + offset_ms, rtp, boxes, mode)
             if log_packets:
@@ -68,14 +86,18 @@ async def main() -> None:
 
     log.info("mode %s", mode)
     publisher = asyncio.create_task(publish(queue, f"{backend.replace('http', 'ws', 1)}/internal/ingest", ingest_token))
+    services = [publisher, asyncio.create_task(keep_recording(recorder))]
     running: dict[str, asyncio.Task] = {}
-    while not publisher.done():
+    while not any(service.done() for service in services):
         try:
             wanted = await asyncio.to_thread(fetch_cameras, backend, ingest_token)
+            zones = await asyncio.to_thread(fetch_zones, backend, ingest_token)
         except (OSError, ValueError) as error:
-            # Kamera yang sudah berjalan dibiarkan selama backend mati.
-            log.warning("daftar kamera tidak bisa diambil: %s", type(error).__name__)
+            # Kamera dan area yang sudah berjalan dibiarkan selama backend mati.
+            log.warning("daftar kamera dan zona tidak bisa diambil: %s", type(error).__name__)
         else:
+            if mode == "sample":
+                areas.apply(zones)
             start, stop = changes(set(running), set(wanted))
             for path in stop:
                 log.info("menghentikan %s", path)
@@ -85,8 +107,10 @@ async def main() -> None:
                 running[path] = asyncio.create_task(
                     watch_camera(path, lambda path=path, url=url: pipeline_for(path, url))
                 )
-        await asyncio.wait([publisher], timeout=REFRESH_SECONDS)
-    publisher.result()
+        await asyncio.wait(services, timeout=REFRESH_SECONDS, return_when=asyncio.FIRST_COMPLETED)
+    for service in services:
+        if service.done():
+            service.result()
 
 
 if __name__ == "__main__":
