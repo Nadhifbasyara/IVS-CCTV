@@ -132,7 +132,7 @@ Dibicarakan dengan dosen pembimbing sebelum 5A dibuat:
 - **Bab 2 dan 3:** alasan tidak memakai `nvtracker` berubah, begitu juga pembagian kerja dengan rekan.
 - **Bab 3:** tambahkan aturan mengenali pelayan, definisi waktu tunggu, dan percobaan bagian 6.
 - **Pengujian penggantian modul:** tetap bisa dilakukan, memakai dua modul buatan sendiri.
-- **Bab 1 dan 2:** Re-ID untuk mengenali pengunjung yang sama perlu diputuskan, dipertahankan atau dihapus. Fase 5 tidak membuatnya.
+- **Bab 2 dan 3, termasuk skenario fungsional nomor 8:** Re-ID untuk mengenali pengunjung yang sama perlu diputuskan, dipertahankan atau dihapus. Fase 5 tidak membuatnya.
 
 ## 8. Diserahkan ke pembuat
 
