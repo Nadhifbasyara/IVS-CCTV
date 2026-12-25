@@ -70,3 +70,19 @@ export type Alert = {
   end_reason: 'filled' | 'unknown' | 'off_duty' | 'online' | 'removed' | null
   read_at: string | null
 }
+
+export type AreaPeriod = { status: 'occupied' | 'empty'; started_at: string; ended_at: string }
+
+export type AreaHistory = {
+  zone_id: number
+  name: string
+  duty: { starts_at: string; ends_at: string }
+  /** Sudah dipotong ke jam kerja. Celahnya berarti tidak diketahui. */
+  periods: AreaPeriod[]
+  occupied_seconds: number
+  empty_seconds: number
+}
+
+export type WorkAreaHistory = { starts_at: string; ends_at: string; areas: AreaHistory[]; sample: boolean }
+
+export type TelegramStatus = { available: boolean; linked: boolean; enabled: boolean }

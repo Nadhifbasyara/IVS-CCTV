@@ -476,6 +476,137 @@ button.menu-button,
   justify-self: start;
 }
 
+/* Akun */
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 16px;
+}
+
+.account .panel {
+  flex: 1 1 280px;
+}
+
+.account .panel p {
+  margin: 0;
+}
+
+/* Pegawai */
+
+.staff {
+  display: grid;
+  gap: 16px;
+}
+
+.staff .page-title {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.staff p {
+  margin: 0;
+}
+
+.day-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.timelines {
+  margin: 0;
+  list-style: none;
+}
+
+.timeline-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.timeline-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline-head span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline {
+  position: relative;
+  overflow: hidden;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.timeline-duty,
+.timeline-duty span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* Terisi penuh, kosong hanya di bawah, tidak diketahui bergaris: terbaca tanpa warna. */
+.segment-occupied {
+  background: var(--zone);
+}
+
+.segment-empty {
+  background: linear-gradient(to top, var(--danger) 40%, transparent 40%);
+}
+
+.segment-unknown {
+  background: repeating-linear-gradient(135deg, var(--control-line) 0 2px, transparent 2px 7px);
+}
+
+.ticks {
+  position: relative;
+  overflow: hidden;
+  height: 1.5em;
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticks span {
+  position: absolute;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--size-small);
+}
+
+.swatch {
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+.swatch:not(:first-child) {
+  margin-left: 12px;
+}
+
+.staff-events {
+  display: grid;
+  gap: 12px;
+}
+
+.staff-events span {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Live */
 
 .app > .page:has(> .live) {

@@ -1,4 +1,4 @@
-import { Bell, Cctv, CircleUserRound, LogOut, Menu as MenuIcon, MonitorPlay, Store, Users, type LucideIcon } from 'lucide-react'
+import { Bell, BriefcaseBusiness, Cctv, CircleUserRound, LogOut, Menu as MenuIcon, MonitorPlay, Store, Users, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AlertBar } from '../alerts/AlertBar'
@@ -28,6 +28,7 @@ const ALL: Role[] = ['superadmin', 'admin', 'employee']
 const MENU: Item[] = [
   { to: '/live', label: 'Live', icon: MonitorPlay, roles: ALL },
   { to: '/alert', label: 'Alert', icon: Bell, roles: ALL },
+  { to: '/pegawai', label: 'Pegawai', icon: BriefcaseBusiness, roles: ['superadmin', 'admin'] },
   { to: '/pengaturan/kamera', label: 'Kamera', icon: Cctv, roles: ['superadmin', 'admin'] },
   { to: '/pengaturan/pengguna', label: 'Pengguna', icon: Users, roles: ['superadmin', 'admin'] },
   { to: '/toko', label: 'Semua toko', icon: Store, roles: ['superadmin'] },

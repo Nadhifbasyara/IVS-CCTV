@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
-import { alertText, endText } from '../alerts/text'
+import { alertText, endText, fullDate } from '../alerts/text'
 import { api, errorMessage } from '../api/client'
 import type { Alert, StoreInfo } from '../api/types'
 import { useApi } from '../api/useApi'
@@ -67,7 +67,7 @@ function StoreAlerts({ store }: { store: StoreInfo }) {
 
   const days = new Map<string, Alert[]>()
   for (const alert of history) {
-    const day = new Date(alert.started_at).toLocaleDateString('id-ID', { dateStyle: 'full', timeZone: store.timezone })
+    const day = fullDate(new Date(alert.started_at), store.timezone)
     days.set(day, [...(days.get(day) ?? []), alert])
   }
   return (

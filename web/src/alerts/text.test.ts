@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Alert } from '../api/types'
-import { alertText, areaText, duration, endText, newAlerts } from './text'
+import { alertText, areaText, duration, endText, fullDate, newAlerts } from './text'
 
 const TZ = 'Asia/Jakarta'
 const START = '2026-12-24T07:02:00Z' // 14.02
@@ -29,6 +29,10 @@ test.each([
   [65 * 60_000, '1 jam 5 menit'],
   [-5_000, 'kurang dari 1 menit'],
 ])('lama %i ms ditulis %s', (ms, expected) => expect(duration(ms)).toBe(expected))
+
+test('tanggal lengkap memakai zona waktu toko', () => {
+  expect(fullDate(new Date('2020-01-01T17:00:00Z'), TZ)).toBe('Kamis, 2 Januari 2020')
+})
 
 test('alert terbuka menyebut lamanya sampai sekarang', () => {
   expect(alertText(alert(), at(6), TZ)).toBe('Kasir kosong 6 menit, sejak 14.02')

@@ -13,6 +13,10 @@ export function duration(ms: number): string {
 export const clock = (iso: string, timezone: string) =>
   new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: timezone })
 
+/** Contoh: "Kamis, 2 Januari 2020". */
+export const fullDate = (at: Date, timezone: string) =>
+  at.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone })
+
 const cameraName = (name: string) => (name.toLowerCase().startsWith('kamera') ? name : `Kamera ${name}`)
 
 /** Contoh: "Kasir kosong 5 menit, sejak 14.02". Untuk alert yang selesai, lamanya sampai selesai. */
