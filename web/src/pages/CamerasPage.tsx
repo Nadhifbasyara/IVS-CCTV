@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import type { Camera } from '../api/types'
+import type { AnalyticsModule, Camera } from '../api/types'
 import { useApi } from '../api/useApi'
 import { CameraStatus } from '../components/CameraStatus'
 import { DialogForm } from '../components/DialogForm'
@@ -84,12 +84,17 @@ export function CamerasPage() {
             await reload()
           }}
         >
-          <p>Kamera “{open.camera.name}” akan dihapus dan tidak bisa dikembalikan. Zona di kamera ini dan riwayat status area kerjanya ikut terhapus. Riwayat alert tetap ada.</p>
+          <p>Kamera “{open.camera.name}” akan dihapus dan tidak bisa dikembalikan. Zona di kamera ini dan riwayat pengunjung, meja, antrean, dan area kerjanya ikut terhapus. Riwayat alert tetap ada.</p>
         </DialogForm>
       )}
     </>
   )
 }
+
+const MODULES: { name: AnalyticsModule; label: string; off: string }[] = [
+  { name: 'pelanggan', label: 'Analitik pelanggan', off: 'Pengunjung, meja, antrean, dan heatmap di kamera ini tidak dicatat lagi.' },
+  { name: 'pegawai', label: 'Analitik pegawai', off: 'Status area kerja di kamera ini tidak dicatat lagi, dan alert area kosong tidak muncul.' },
+]
 
 type FormProps = { storeId: number; camera?: Camera; onClose: () => void; onSaved: () => Promise<void> }
 
@@ -98,9 +103,11 @@ function CameraForm({ storeId, camera, onClose, onSaved }: FormProps) {
   const [url, setUrl] = useState('')
   const [enabled, setEnabled] = useState(camera?.enabled ?? true)
 
+  const [modules, setModules] = useState(camera?.modules ?? [])
+
   const save = async () => {
     if (camera) {
-      await api('PATCH', `/cameras/${camera.id}`, { name, enabled, ...(url && { rtsp_url: url }) })
+      await api('PATCH', `/cameras/${camera.id}`, { name, enabled, modules, ...(url && { rtsp_url: url }) })
     } else {
       await api('POST', `/stores/${storeId}/cameras`, { name, rtsp_url: url })
     }
@@ -125,6 +132,22 @@ function CameraForm({ storeId, camera, onClose, onSaved }: FormProps) {
           Kamera aktif
         </label>
       )}
+      {camera &&
+        MODULES.map(({ name: module, label, off }) => (
+          <div key={module}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={modules.includes(module)}
+                onChange={({ target }) =>
+                  setModules(target.checked ? [...modules, module] : modules.filter((item) => item !== module))
+                }
+              />
+              {label}
+            </label>
+            {!modules.includes(module) && <small className="muted">{off} Riwayat lama tetap ada.</small>}
+          </div>
+        ))}
     </DialogForm>
   )
 }

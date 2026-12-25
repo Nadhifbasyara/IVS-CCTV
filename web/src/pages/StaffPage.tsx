@@ -1,9 +1,8 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import { clock, duration, fullDate } from '../alerts/text'
+import { clock, duration } from '../alerts/text'
 import type { AreaHistory, StoreInfo, WorkAreaHistory } from '../api/types'
 import { useApi } from '../api/useApi'
+import { DayPicker } from '../components/DayPicker'
+import { useDay } from '../components/useDay'
 import { useTitle } from '../components/useTitle'
 import { useSession } from '../session/session'
 import { hourTicks, segments, shareOccupied } from '../staff/timeline'
@@ -18,49 +17,19 @@ export function StaffPage() {
   return <StoreStaff key={store.id} store={store} />
 }
 
-/** Tanggal YYYY-MM-DD di zona waktu toko. */
-const dayIn = (timezone: string, at: Date) => at.toLocaleDateString('sv-SE', { timeZone: timezone })
-
-function shiftDay(day: string, by: number): string {
-  const date = new Date(`${day}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + by)
-  return date.toISOString().slice(0, 10)
-}
-
-const isDay = (value: string | null): value is string =>
-  value !== null && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value))
-
 function StoreStaff({ store }: { store: StoreInfo }) {
-  const [params, setParams] = useSearchParams()
-  // Halaman bisa dibiarkan terbuka sampai lewat tengah malam.
-  const [today, setToday] = useState(() => dayIn(store.timezone, new Date()))
-  useEffect(() => {
-    const timer = setInterval(() => setToday(dayIn(store.timezone, new Date())), MINUTE)
-    return () => clearInterval(timer)
-  }, [store.timezone])
-  const asked = params.get('tanggal')
-  const day = isDay(asked) && asked <= today ? asked : today
+  const picker = useDay(store)
   const { data, updatedAt, error } = useApi<WorkAreaHistory>(
-    `/stores/${store.id}/work-areas/history?day=${day}`,
+    `/stores/${store.id}/work-areas/history?day=${picker.day}`,
     REFRESH_MS,
   )
-  const goTo = (next: string) => setParams(next === today ? {} : { tanggal: next }, { replace: true })
-  const title = fullDate(new Date(`${day}T00:00:00Z`), 'UTC')
 
   return (
     <div className="staff">
       <div className="page-title">
         <h1>Pegawai</h1>
         {data?.sample && <span className="badge badge-sample">Data contoh</span>}
-        <div className="day-picker">
-          <button aria-label="Hari sebelumnya" onClick={() => goTo(shiftDay(day, -1))}>
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-          <span aria-live="polite">{title}</span>
-          <button aria-label="Hari berikutnya" disabled={day === today} onClick={() => goTo(shiftDay(day, 1))}>
-            <ChevronRight size={18} aria-hidden />
-          </button>
-        </div>
+        <DayPicker {...picker} />
       </div>
       {error && (
         <p className="notice notice-error" role="alert">

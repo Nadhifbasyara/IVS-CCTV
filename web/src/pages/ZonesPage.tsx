@@ -66,13 +66,14 @@ function useStill(cameraId: number) {
   return { image, error, busy, retake }
 }
 
-/** Isian formulir untuk area kerja. */
-type Settings = { alertMinutes: string; waitSeconds: string; followStore: boolean; starts: string; ends: string }
+/** Isian formulir untuk area kerja dan antrean. */
+type Settings = { queueLimit: string; alertMinutes: string; waitSeconds: string; followStore: boolean; starts: string; ends: string }
 type Editing = { id: number | null; name: string; draft: Draft; settings: Settings }
 
-const NEW_SETTINGS: Settings = { alertMinutes: '5', waitSeconds: '10', followStore: true, starts: '', ends: '' }
+const NEW_SETTINGS: Settings = { queueLimit: '5', alertMinutes: '5', waitSeconds: '10', followStore: true, starts: '', ends: '' }
 
 const settingsOf = (zone: Zone): Settings => ({
+  queueLimit: String(zone.queue_limit),
   alertMinutes: String(zone.alert_after_minutes),
   waitSeconds: String(zone.empty_after_seconds),
   followStore: zone.starts_at === null,
@@ -80,7 +81,7 @@ const settingsOf = (zone: Zone): Settings => ({
   ends: zone.ends_at?.slice(0, 5) ?? '',
 })
 
-const settingsBody = ({ alertMinutes, waitSeconds, followStore, starts, ends }: Settings) => ({
+const workAreaBody = ({ alertMinutes, waitSeconds, followStore, starts, ends }: Settings) => ({
   alert_after_minutes: Number(alertMinutes),
   empty_after_seconds: Number(waitSeconds),
   starts_at: followStore ? null : starts,
@@ -111,7 +112,8 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
   }, [canCancel])
 
   const save = async ({ id, name, draft: { kind, points }, settings }: Editing) => {
-    const extra = kind === 'work_area' ? settingsBody(settings) : {}
+    const extra =
+      kind === 'work_area' ? workAreaBody(settings) : kind === 'queue' ? { queue_limit: Number(settings.queueLimit) } : {}
     setSaving(true)
     try {
       const saved =
@@ -233,7 +235,7 @@ function CameraZones({ storeId, camera }: { storeId: number; camera: Camera }) {
         >
           <p>
             Zona “{deleting.name}” akan dihapus dan tidak bisa dikembalikan.
-            {deleting.kind === 'work_area' && ' Riwayat statusnya ikut terhapus. Riwayat alert tetap ada.'}
+            {deleting.kind === 'work_area' ? ' Riwayat statusnya' : ' Riwayat kunjungannya'} ikut terhapus. Riwayat alert tetap ada.
           </p>
         </DialogForm>
       )}
@@ -278,6 +280,18 @@ function ZoneForm({ editing, canDraw, saving, onName, onSettings, onDraft, onCan
       <fieldset disabled={saving}>
         <FormField label="Nama" value={name} onChange={onName} maxLength={100} autoComplete="off" required />
         {draft.kind === 'work_area' && <WorkAreaFields settings={settings} onChange={onSettings} />}
+        {draft.kind === 'queue' && (
+          <FormField
+            label="Beri tahu mulai (orang)"
+            type="number"
+            min={2}
+            max={50}
+            hint="Alert muncul setelah sebanyak ini mengantre bersama selama 30 detik"
+            value={settings.queueLimit}
+            onChange={(queueLimit) => onSettings({ ...settings, queueLimit })}
+            required
+          />
+        )}
         {canDraw && (
           <div className="actions">
             {draft.kind !== 'door' && !draft.closed && (

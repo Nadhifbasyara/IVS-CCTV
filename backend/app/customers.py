@@ -70,6 +70,8 @@ class Summary(BaseModel):
 class TableDay(BaseModel):
     zone_id: int
     name: str
+    # Tanpa ini, 0 kunjungan bisa berarti kameranya tidak diamati.
+    observed: bool
     visits: int
     occupied_seconds: int
     median_seconds: int | None
@@ -79,6 +81,7 @@ class TableDay(BaseModel):
 class QueueDay(BaseModel):
     zone_id: int
     name: str
+    observed: bool
     people: int
     median_seconds: int | None
     max_seconds: int | None
@@ -168,6 +171,10 @@ class _Day:
         query = self._hours(CameraHour.observed_seconds, CameraHour.cells)
         query = query.where(CameraHour.camera_id == camera_id, CameraHour.source.in_(self.sources))
         return [(seconds, cells) for seconds, cells in self._db.execute(query)]
+
+    def cameras(self) -> set[int]:
+        query = self._hours(CameraHour.camera_id).where(CameraHour.observed_seconds > 0)
+        return set(self._db.scalars(query.where(CameraHour.source.in_(self.sources)).distinct()))
 
     def visits(self) -> dict[int, list[ZoneVisit]]:
         found: dict[int, list[ZoneVisit]] = {}
@@ -283,7 +290,7 @@ def customers(db: Session, store: Store, day: date, now: datetime) -> Customers:
     zones = _zones(db, store)
     data = _Day(db, store, day)
     hours, out = data.doors(zones)
-    visits = data.visits()
+    visits, cameras = data.visits(), data.cameras()
     tables, queues = [], []
     for zone in zones:
         own = visits.get(zone.id, [])
@@ -295,6 +302,7 @@ def customers(db: Session, store: Store, day: date, now: datetime) -> Customers:
                 TableDay(
                     zone_id=zone.id,
                     name=zone.name,
+                    observed=bool(own) or zone.camera_id in cameras,
                     visits=len(own),
                     occupied_seconds=occupied,
                     median_seconds=middle,
@@ -307,6 +315,7 @@ def customers(db: Session, store: Store, day: date, now: datetime) -> Customers:
                 QueueDay(
                     zone_id=zone.id,
                     name=zone.name,
+                    observed=bool(own) or zone.camera_id in cameras,
                     people=len(own),
                     median_seconds=middle,
                     max_seconds=longest,

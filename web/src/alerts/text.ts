@@ -17,30 +17,42 @@ export const clock = (iso: string, timezone: string) =>
 export const fullDate = (at: Date, timezone: string) =>
   at.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone })
 
-const cameraName = (name: string) => (name.toLowerCase().startsWith('kamera') ? name : `Kamera ${name}`)
+const withPrefix = (prefix: string, name: string) => (name.toLowerCase().startsWith(prefix.toLowerCase()) ? name : `${prefix} ${name}`)
+
+function whatHappens({ kind, subject }: Alert): string {
+  switch (kind) {
+    case 'area_empty':
+      return `${subject} kosong`
+    case 'camera_offline':
+      return `${withPrefix('Kamera', subject)} terputus`
+    case 'queue_long':
+      return `${withPrefix('Antrean', subject)} panjang`
+  }
+}
 
 /** Contoh: "Kasir kosong 5 menit, sejak 14.02". Untuk alert yang selesai, lamanya sampai selesai. */
-export function alertText({ kind, subject, started_at, ended_at }: Alert, now: Date, timezone: string): string {
+export function alertText(alert: Alert, now: Date, timezone: string): string {
+  const { started_at, ended_at } = alert
   const lasted = duration((ended_at ? Date.parse(ended_at) : now.getTime()) - Date.parse(started_at))
-  const what = kind === 'area_empty' ? `${subject} kosong` : `${cameraName(subject)} terputus`
-  return `${what} ${lasted}, sejak ${clock(started_at, timezone)}`
+  return `${whatHappens(alert)} ${lasted}, sejak ${clock(started_at, timezone)}`
 }
 
 export function endText({ kind, ended_at, end_reason }: Alert, timezone: string): string {
   if (ended_at === null || end_reason === null) return 'Masih berlangsung'
   const at = `pukul ${clock(ended_at, timezone)}`
-  const area = kind === 'area_empty'
   switch (end_reason) {
     case 'filled':
       return `Terisi kembali ${at}`
+    case 'normal':
+      return `Kembali normal ${at}`
     case 'online':
       return `Tersambung lagi ${at}`
     case 'unknown':
       return `Status tidak diketahui sejak ${clock(ended_at, timezone)}`
     case 'off_duty':
-      return `${area ? 'Jam kerja selesai' : 'Toko tutup'} ${at}`
+      return `${kind === 'area_empty' ? 'Jam kerja selesai' : 'Toko tutup'} ${at}`
     case 'removed':
-      return `${area ? 'Zona dihapus atau kameranya' : 'Kamera dihapus atau'} dinonaktifkan ${at}`
+      return `${kind === 'camera_offline' ? 'Kamera dihapus atau' : 'Zona dihapus atau kameranya'} dinonaktifkan ${at}`
   }
 }
 

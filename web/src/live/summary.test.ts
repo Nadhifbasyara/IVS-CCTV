@@ -3,7 +3,7 @@ import type { Camera } from '../api/types'
 import { gridPage } from './layout'
 import { storeClock, summarize } from './summary'
 
-const camera = (id: number, name: string, status: Camera['status'] = 'online'): Camera => ({ id, name, host: 'h', enabled: true, status })
+const camera = (id: number, name: string, status: Camera['status'] = 'online'): Camera => ({ id, name, host: 'h', enabled: true, status, modules: [] })
 const [area, kasir, dapur] = [camera(1, 'Area Makan'), camera(2, 'Kasir'), camera(3, 'Dapur')]
 const dead = (item: Camera): Camera => ({ ...item, status: 'offline' })
 

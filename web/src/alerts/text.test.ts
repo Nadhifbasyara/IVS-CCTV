@@ -12,6 +12,7 @@ const alert = (fields: Partial<Alert> = {}): Alert => ({
   subject: 'Kasir',
   camera_id: 5,
   sample: false,
+  people: null,
   started_at: START,
   opened_at: at(5).toISOString(),
   ended_at: null,
@@ -20,6 +21,7 @@ const alert = (fields: Partial<Alert> = {}): Alert => ({
   telegram_failed: false,
   ...fields,
 })
+const queue = (fields: Partial<Alert> = {}) => alert({ kind: 'queue_long', people: 6, ...fields })
 const camera = (fields: Partial<Alert> = {}) => alert({ kind: 'camera_offline', subject: 'Area Makan', ...fields })
 
 test.each([
@@ -41,6 +43,11 @@ test('alert terbuka menyebut lamanya sampai sekarang', () => {
   expect(alertText(camera({ subject: 'Kamera Uji' }), at(3), TZ)).toBe('Kamera Uji terputus 3 menit, sejak 14.02')
 })
 
+test('alert antrean menyebut lamanya, bukan jumlah orang yang bisa sudah berubah', () => {
+  expect(alertText(queue(), at(7), TZ)).toBe('Antrean Kasir panjang 7 menit, sejak 14.02')
+  expect(alertText(queue({ subject: 'Antrean depan' }), at(7), TZ)).toBe('Antrean depan panjang 7 menit, sejak 14.02')
+})
+
 test('alert selesai menyebut lama kejadiannya, bukan sampai sekarang', () => {
   expect(alertText(alert({ ended_at: at(9).toISOString(), end_reason: 'filled' }), at(500), TZ)).toBe(
     'Kasir kosong 9 menit, sejak 14.02',
@@ -53,6 +60,9 @@ test.each([
   [alert({ end_reason: 'unknown' }), 'Status tidak diketahui sejak 14.11'],
   [alert({ end_reason: 'off_duty' }), 'Jam kerja selesai pukul 14.11'],
   [alert({ end_reason: 'removed' }), 'Zona dihapus atau kameranya dinonaktifkan pukul 14.11'],
+  [queue({ end_reason: 'normal' }), 'Kembali normal pukul 14.11'],
+  [queue({ end_reason: 'off_duty' }), 'Toko tutup pukul 14.11'],
+  [queue({ end_reason: 'removed' }), 'Zona dihapus atau kameranya dinonaktifkan pukul 14.11'],
   [camera({ end_reason: 'online' }), 'Tersambung lagi pukul 14.11'],
   [camera({ end_reason: 'off_duty' }), 'Toko tutup pukul 14.11'],
   [camera({ end_reason: 'removed' }), 'Kamera dihapus atau dinonaktifkan pukul 14.11'],

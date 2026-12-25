@@ -86,7 +86,7 @@ function StoreAlerts({ store }: { store: StoreInfo }) {
         </p>
       )}
       {all.length === 0 && alerts.length === 0 && (
-        <p className="empty">Belum ada alert. Area kerja yang kosong terlalu lama dan kamera yang terputus akan tampil di sini.</p>
+        <p className="empty">Belum ada alert. Area kerja yang kosong terlalu lama, antrean yang panjang, dan kamera yang terputus akan tampil di sini.</p>
       )}
       {alerts.length > 0 && (
         <section aria-label="Masih berlangsung">

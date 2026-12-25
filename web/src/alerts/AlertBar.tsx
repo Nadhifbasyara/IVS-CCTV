@@ -7,10 +7,16 @@ import { alertText, newAlerts } from './text'
 
 const SHOWN = 3
 
-type Props = { open: Alert[]; now: Date; timezone: string }
+type Props = {
+  open: Alert[]
+  now: Date
+  timezone: string
+  /** Salah jika halamannya sudah menampilkan daftar alert sendiri. Suara tetap berbunyi. */
+  listed: boolean
+}
 
 /** Pasang `key={store.id}`, supaya alert toko lain tidak dianggap baru. */
-export function AlertBar({ open, now, timezone }: Props) {
+export function AlertBar({ open, now, timezone, listed }: Props) {
   const seen = useRef<Set<number> | null>(null)
   const [blocked, setBlocked] = useState(false)
   const [announced, setAnnounced] = useState('')
@@ -52,20 +58,23 @@ export function AlertBar({ open, now, timezone }: Props) {
       <p className="visually-hidden" role="status">
         {announced}
       </p>
-      {any && (
+      {any && (listed || blocked) && (
         <section className="alert-bar" aria-label="Alert terbuka">
-          <ul>
-            {open.slice(0, SHOWN).map((alert) => (
-              <li key={alert.id}>
-                <TriangleAlert className="alert-icon" size={18} aria-hidden />
-                <span>{alertText(alert, now, timezone)}</span>
-                {alert.camera_id !== null && <Link to={`/live/${alert.camera_id}`}>Lihat kamera</Link>}
-              </li>
-            ))}
-          </ul>
-          {(open.length > SHOWN || blocked) && (
+          {listed && (
+            <ul>
+              {open.slice(0, SHOWN).map((alert) => (
+                <li key={alert.id}>
+                  <TriangleAlert className="alert-icon" size={18} aria-hidden />
+                  <span>{alertText(alert, now, timezone)}</span>
+                  {alert.camera_id !== null && <Link to={`/live/${alert.camera_id}`}>Lihat kamera</Link>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {((listed && open.length > SHOWN) || blocked) && (
             <div className="alert-more">
-              {open.length > SHOWN && <Link to="/alert">dan {open.length - SHOWN} lainnya</Link>}
+              {!listed && <span>Suara alert diblokir browser.</span>}
+              {listed && open.length > SHOWN && <Link to="/alert">dan {open.length - SHOWN} lainnya</Link>}
               {blocked && (
                 <button onClick={() => void play().then((played) => setBlocked(!played))}>
                   <Volume2 size={18} aria-hidden /> Nyalakan suara

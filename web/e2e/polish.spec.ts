@@ -22,6 +22,8 @@ test('kolom kosong dijelaskan dalam bahasa Indonesia', async ({ page }) => {
 
 test('judul tab menyebut halamannya, dan pengguna keyboard bisa melewati menu', async ({ page }) => {
   await loginNew(page, 'admin')
+  // Alert yang terbuka punya tautan sendiri sebelum isi halaman.
+  await page.route('**/alerts?open=true', (route) => route.fulfill({ json: [] }))
   await page.goto('/pengaturan/pengguna')
   await expect(page).toHaveTitle('Pengguna · Toko A')
   await expect(page.getByRole('button', { name: 'Tambah pengguna' })).toBeVisible()

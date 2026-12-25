@@ -168,3 +168,11 @@ def test_heatmap_sums_runs(db, camera, make_camera, store, make_hour):
     make_hour(make_camera(store), jakarta(9), cells=[9.0] * 576)
     heat = heatmap(db, camera, DAY)
     assert (heat.seconds[0], heat.seconds[1], heat.observed_seconds) == (7.0, 0.5, 600)
+
+
+def test_rows_tell_whether_camera_was_observed(db, store, camera, table, queue, make_camera, make_zone, make_hour):
+    make_zone(make_camera(store), name="Meja 2")
+    make_hour(camera, jakarta(9))
+    answer = customers(db, store, DAY, jakarta(12))
+    assert [(row.name, row.observed) for row in answer.tables] == [("Meja 1", True), ("Meja 2", False)]
+    assert [row.observed for row in answer.queues] == [True]

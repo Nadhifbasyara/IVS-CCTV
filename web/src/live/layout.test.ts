@@ -19,7 +19,7 @@ test('halaman yang sudah tidak ada kembali ke halaman terakhir', () => {
   expect(gridPage(cameras(3), 2, 4)).toMatchObject({ page: 0, shown: [1, 2, 3] })
 })
 
-const camera = (status: Camera['status']): Camera => ({ id: 1, name: 'A', host: 'h', enabled: true, status })
+const camera = (status: Camera['status']): Camera => ({ id: 1, name: 'A', host: 'h', enabled: true, status, modules: [] })
 
 test('status kamera digabung dengan pemutar', () => {
   expect(cameraHealth(camera('online'), 'offline').text).toBe('Video gagal dibuka')

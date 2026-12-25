@@ -1210,3 +1210,202 @@ dialog::backdrop {
   padding: 0;
   border: 0;
 }
+
+/* Ringkasan dan Pelanggan */
+
+.stack,
+.customer-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.customer-section {
+  gap: 12px;
+}
+
+.stack p {
+  margin: 0;
+}
+
+.stack .page-title {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.page-day {
+  margin-left: auto;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.number-card {
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+}
+
+.number strong {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.chart-area {
+  position: relative;
+  padding-top: 1.5em;
+}
+
+.chart-max {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: var(--size-small);
+}
+
+.chart-plot {
+  display: flex;
+  height: 160px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--control-line);
+}
+
+.bar-column {
+  display: flex;
+  flex: 1;
+  align-items: end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 1px;
+}
+
+.bar-column.pointed {
+  background-color: var(--raised);
+}
+
+.bar {
+  width: 100%;
+  max-width: 40px;
+  border-radius: 4px 4px 0 0;
+  background: var(--zone);
+}
+
+/* Jam bernilai 0 tidak punya batang, jam tanpa data bergaris. */
+.bar-column.unknown {
+  background-image: repeating-linear-gradient(135deg, var(--line) 0 2px, transparent 2px 7px);
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  padding: 6px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: var(--size-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hour-chart .ticks {
+  margin-top: 4px;
+}
+
+.hour-chart summary {
+  min-height: 32px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scroll :is(th, td) {
+  padding: 8px 16px 8px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table-scroll :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.table-scroll thead th {
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-weight: 400;
+}
+
+.table-scroll tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.table-scroll tbody th {
+  overflow-wrap: anywhere;
+}
+
+.table-scroll th small {
+  display: block;
+  font-weight: 400;
+}
+
+.heat-head,
+.heat-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.heat-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-width: 960px;
+  border-radius: 8px;
+  background: #000;
+}
+
+.heat-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Diredupkan dan tanpa warna, supaya warna heatmap menonjol. */
+.heat-background {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.heat-foot {
+  max-width: 960px;
+  font-size: var(--size-small);
+}
+
+.heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heat-scale {
+  width: 96px;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(to right, rgb(255 190 70 / 0.2), rgb(255 190 70 / 0.92));
+}
