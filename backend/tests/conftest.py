@@ -1,7 +1,7 @@
 import itertools
 import os
 from concurrent.futures import CancelledError
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -225,6 +225,8 @@ def make_zone(db):
 
     def make(camera, name=None, kind=ZoneKind.table, points=SQUARE, **fields):
         name = name or f"Zona {next(number)}"
+        # Zona sudah ada jauh sebelum data tesnya, kecuali disebutkan lain.
+        fields.setdefault("created_at", datetime(2026, 1, 1, tzinfo=UTC))
         zone = Zone(store_id=camera.store_id, camera_id=camera.id, name=name, kind=kind, points=points, **fields)
         db.add(zone)
         db.commit()

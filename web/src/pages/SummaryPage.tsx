@@ -18,7 +18,7 @@ export function SummaryPage() {
 }
 
 function StoreSummary({ store }: { store: StoreInfo }) {
-  const { alerts, now } = useOutletContext<LayoutContext>()
+  const { alerts, alertsLoaded, now } = useOutletContext<LayoutContext>()
   const { data, updatedAt, error } = useApi<Summary>(`/stores/${store.id}/summary`, REFRESH_MS)
 
   return (
@@ -37,7 +37,11 @@ function StoreSummary({ store }: { store: StoreInfo }) {
       {data && <Numbers summary={data} />}
       <section aria-label="Perlu ditindaklanjuti" className="customer-section">
         <h2>Perlu ditindaklanjuti</h2>
-        {alerts.length === 0 && <p className="muted">Tidak ada yang perlu ditindaklanjuti.</p>}
+        {alerts.length === 0 && (
+          <p className="muted">
+            {alertsLoaded ? 'Tidak ada yang perlu ditindaklanjuti.' : 'Belum diketahui, karena alert belum dimuat.'}
+          </p>
+        )}
         {alerts.length > 0 && (
           <ul className="rows">
             {alerts.map((alert) => (
@@ -84,7 +88,15 @@ function Numbers({ summary: { visitors, tables, queue, areas, missing } }: { sum
       <NumberCard title="Meja terisi" zone="table" missing={missing} note={tables.unknown < tables.total && unknown(tables.unknown)}>
         {part(tables.occupied, tables)}
       </NumberCard>
-      <NumberCard title="Antrean" zone="queue" missing={missing}>
+      <NumberCard
+        title="Antrean"
+        zone="queue"
+        missing={missing}
+        note={
+          queue.unknown > 0 &&
+          queue.unknown < queue.zones && <span className="muted">{queue.unknown} antrean tidak diketahui</span>
+        }
+      >
         {queue.people !== null && (
           <>
             <strong>{queue.people}</strong> orang

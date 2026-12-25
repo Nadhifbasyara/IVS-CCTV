@@ -9,8 +9,20 @@ from ivs_engine.work_area import GAP_MS, ZoneConfig
 
 # Sedekat ini dari garis, sisinya belum pasti. Kotak orang yang diam pun selalu bergoyang.
 MARGIN = 0.01
+# Selama ini di seberang garis baru dihitung lewat. Goyangan kotak bisa lebih besar dari MARGIN.
+HOLD_MS = 800
 
 Point = tuple[float, float]
+
+
+@dataclass
+class _Switch:
+    """Sudah di seberang, tetapi belum cukup lama."""
+
+    at_ms: int
+    foot: Point
+    person: int | None
+    returning: bool
 
 
 @dataclass
@@ -20,6 +32,7 @@ class _Side:
     right: bool
     foot: Point
     seen_ms: int
+    switch: _Switch | None = None
 
 
 def _cross(a: Point, b: Point, p: Point) -> float:
@@ -40,24 +53,44 @@ class Door:
         if self._last_ms is not None and t_ms <= self._last_ms:
             return []
         self._last_ms = t_ms
-        # Setelah lama tidak terlihat, jalan yang ditempuh orang itu tidak diketahui.
-        self._sides = {id: side for id, side in self._sides.items() if t_ms - side.seen_ms <= GAP_MS}
         crossings = []
+        # Setelah lama tidak terlihat, jalan yang ditempuh orang itu tidak diketahui.
+        for id in [id for id, side in self._sides.items() if t_ms - side.seen_ms > GAP_MS]:
+            crossings += self._settle(id, self._sides.pop(id))
         for track in frame.tracks:
-            before = self._sides.get(track.id)
-            if before is not None:
-                before.seen_ms = t_ms
             distance = _cross(self._a, self._b, track.foot) / self._length
-            if abs(distance) <= MARGIN:
+            certain, right = abs(distance) > MARGIN, distance > 0
+            side = self._sides.get(track.id)
+            if side is None:
+                if certain:
+                    self._sides[track.id] = _Side(right, track.foot, t_ms)
                 continue
-            now = _Side(distance > 0, track.foot, t_ms)
-            self._sides[track.id] = now
-            if before is not None and before.right != now.right and self._passes(before.foot, now.foot):
-                direction = "in" if now.right else "out"
-                crossings.append(
-                    Crossing(self._zone_id, track.id, t_ms, direction, track.person, track.returning)
-                )
+            side.seen_ms = t_ms
+            if not certain:
+                side.switch = None
+            elif right == side.right:
+                side.foot, side.switch = track.foot, None
+            elif side.switch is None:
+                side.switch = _Switch(t_ms, track.foot, track.person, track.returning)
+            else:
+                side.switch.person, side.switch.returning = track.person, track.returning
+        # Termasuk yang sudah tidak terlihat: orang sering hilang dari gambar tepat setelah pintu.
+        for id, side in self._sides.items():
+            if side.switch is not None and t_ms - side.switch.at_ms >= HOLD_MS:
+                crossings += self._settle(id, side)
         return crossings
+
+    def _settle(self, track_id: int, side: _Side) -> list[Crossing]:
+        """Sisi yang baru menjadi pasti. Waktunya tetap saat garis dilewati."""
+        switch = side.switch
+        if switch is None:
+            return []
+        passed = self._passes(side.foot, switch.foot)
+        side.right, side.foot, side.switch = not side.right, switch.foot, None
+        if not passed:
+            return []
+        direction = "in" if side.right else "out"
+        return [Crossing(self._zone_id, track_id, switch.at_ms, direction, switch.person, switch.returning)]
 
     def _passes(self, start: Point, end: Point) -> bool:
         """Kedua titik sudah pasti berseberangan, jadi cukup diperiksa bahwa jalurnya melewati

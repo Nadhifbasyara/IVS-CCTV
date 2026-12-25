@@ -17,6 +17,8 @@ export type LayoutContext = {
   analytics: Analytics | null
   /** Alert yang masih terbuka di toko ini. */
   alerts: Alert[]
+  /** Salah selama daftar alert belum pernah berhasil dimuat, jadi kosong belum tentu aman. */
+  alertsLoaded: boolean
   unread: number
   reloadUnread: () => Promise<void>
   /** Waktu alert terakhir diambil, untuk menghitung lamanya. */
@@ -160,7 +162,7 @@ function SignedIn() {
         {store && openAlerts && (
           <AlertBar key={store.id} open={alerts} now={now} timezone={store.timezone} listed={pathname !== '/ringkasan'} />
         )}
-        <Outlet context={{ analytics, alerts, unread, reloadUnread, now } satisfies LayoutContext} />
+        <Outlet context={{ analytics, alerts, alertsLoaded: openAlerts !== null, unread, reloadUnread, now } satisfies LayoutContext} />
       </main>
     </div>
   )

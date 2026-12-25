@@ -11,8 +11,11 @@ ALWAYS: Duty = (datetime.min.replace(tzinfo=UTC), datetime.max.replace(tzinfo=UT
 
 
 def duty_on(day: date, starts: time | None, ends: time | None, tz: str) -> Duty:
-    """Jam kerja yang mulai pada `day`, dalam UTC. Tanpa jam berarti sehari penuh."""
+    """Jam kerja yang mulai pada `day`, dalam UTC. Tanpa jam, atau dengan jam mulai dan selesai
+    yang sama, berarti sehari penuh sejak tengah malam."""
     starts, ends = starts or time(), ends or time()
+    if starts == ends:
+        starts = ends = time()
     last_day = day if starts < ends else day + timedelta(days=1)
     zone = ZoneInfo(tz)
     begin, end = datetime.combine(day, starts, zone), datetime.combine(last_day, ends, zone)

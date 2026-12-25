@@ -69,7 +69,7 @@ Semua waktu dalam milidetik. Catatan dengan kunci yang sama menimpa nilai lama, 
 ## Jika modul gagal
 
 - Modul yang tidak bisa dimuat dilewati, dan alasannya ditulis di log.
-- Modul yang melempar kesalahan saat berjalan kehilangan catatan dari frame itu saja. Modul lain dan video tetap berjalan. Lognya paling banyak satu baris per menit.
+- Modul yang melempar kesalahan saat berjalan kehilangan catatan dari frame itu saja. Hal yang sama berlaku jika isi catatannya bertipe salah, misalnya teks di tempat angka. Angka numpy diubah otomatis menjadi angka biasa. Modul lain dan video tetap berjalan. Lognya paling banyak satu baris per menit.
 
 ## Contoh terkecil
 

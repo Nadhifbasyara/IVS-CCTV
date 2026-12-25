@@ -107,3 +107,23 @@ def test_bad_day(client, db, store, camera, make_user, day):
     login_as(client, db, make_user(Role.admin, store))
     for url in (f"/api/stores/{store.id}/customers", f"/api/cameras/{camera.id}/heatmap"):
         assert client.get(url, params={"day": day}).status_code == 422
+
+
+def queue_now(db, store):
+    queue = summary(db, store, NOW).queue
+    return queue.people, queue.zones, queue.unknown
+
+
+def test_queue_on_dead_camera_is_unknown(db, store, camera, watched, make_camera, make_zone, make_visit):
+    first = make_zone(camera, kind=ZoneKind.queue)
+    make_zone(make_camera(store), kind=ZoneKind.queue)
+    assert queue_now(db, store) == (0, 2, 1)
+    make_visit(first, ago(60), ago(1), state="open", person=1)
+    assert queue_now(db, store) == (1, 2, 1)
+
+
+def test_queue_just_after_camera_dropped_is_not_zero(db, store, camera, make_zone, make_visit, make_hour):
+    """Lama pengamatan masih terlihat baru, tetapi orang di antreannya sudah tidak diperbarui."""
+    make_hour(camera, ago(), observed_at=ago(15))
+    make_visit(make_zone(camera, kind=ZoneKind.queue), ago(60), ago(15), state="open", person=1)
+    assert queue_now(db, store) == (None, 1, 1)

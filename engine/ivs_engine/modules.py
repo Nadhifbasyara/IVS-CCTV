@@ -17,7 +17,7 @@ from typing import Protocol
 import yaml
 
 from ivs_engine.packet import Box
-from ivs_engine.records import CameraHourRow, Record
+from ivs_engine.records import CameraHourRow, Record, plain
 from ivs_engine.work_area import ZoneConfig
 
 CONTRACT = "2.0"
@@ -144,6 +144,7 @@ class ModuleRunner:
                 found = list(analyzer.update(frame))
                 if not all(isinstance(record, Record) for record in found):
                     raise TypeError("hasilnya bukan catatan")
+                found = [plain(record) for record in found]
             except Exception as error:
                 self._failed(name, error)
             else:

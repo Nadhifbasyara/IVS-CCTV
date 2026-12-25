@@ -102,7 +102,7 @@ export type Summary = {
   day: string
   visitors: number | null
   tables: { occupied: number; total: number; unknown: number }
-  queue: { people: number | null; zones: number }
+  queue: { people: number | null; zones: number; unknown: number }
   areas: { empty: number; total: number; unknown: number }
   hours: Hour[]
   sample: boolean

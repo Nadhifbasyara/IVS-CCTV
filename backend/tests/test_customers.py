@@ -176,3 +176,38 @@ def test_rows_tell_whether_camera_was_observed(db, store, camera, table, queue, 
     answer = customers(db, store, DAY, jakarta(12))
     assert [(row.name, row.observed) for row in answer.tables] == [("Meja 1", True), ("Meja 2", False)]
     assert [row.observed for row in answer.queues] == [True]
+
+
+def test_time_before_zone_was_drawn_is_null(db, store, camera, make_zone, make_hour):
+    """Kamera sudah diamati sejak pukul 8, tetapi zonanya baru digambar 10.30."""
+    drawn = {"created_at": jakarta(10, 30)}
+    make_zone(camera, name="Pintu", kind=ZoneKind.door, points=LINE, **drawn)
+    make_zone(camera, name="Meja 1", **drawn)
+    make_zone(camera, name="Kasir", kind=ZoneKind.queue, **drawn)
+    for hour in (8, 9, 10, 11):
+        make_hour(camera, jakarta(hour))
+        make_hour(camera, jakarta(hour - 24))
+    today = customers(db, store, DAY, jakarta(12))
+    assert by_hour(today.hours) == {10: (0, 0), 11: (0, 0)}
+    assert today.tables[0].observed and today.queues[0].observed
+    yesterday = customers(db, store, date(2026, 12, 23), jakarta(12))
+    assert (by_hour(yesterday.hours), yesterday.out) == ({}, None)
+    assert not yesterday.tables[0].observed and not yesterday.queues[0].observed
+
+
+def test_new_door_does_not_borrow_hours_from_other_camera(db, store, make_camera, make_zone, make_hour):
+    old, new = make_camera(store), make_camera(store)
+    make_zone(old, kind=ZoneKind.door, points=LINE)
+    make_zone(new, kind=ZoneKind.door, points=LINE, created_at=jakarta(11))
+    make_hour(new, jakarta(9))
+    assert by_hour(customers(db, store, DAY, jakarta(12)).hours) == {}
+
+
+def test_store_open_around_the_clock(db, make_store, make_camera, make_zone, make_hour):
+    """08.00-08.00 berarti 24 jam, jadi dini hari tidak boleh berada di hari yang belum mulai."""
+    store = make_store(opens_at=time(8), closes_at=time(8))
+    camera = make_camera(store)
+    make_zone(camera, kind=ZoneKind.door, points=LINE)
+    make_hour(camera, jakarta(3))
+    answer = summary(db, store, jakarta(4))
+    assert (answer.day, answer.visitors, answer.hours[0].starts_at) == (DAY, 0, jakarta(0))

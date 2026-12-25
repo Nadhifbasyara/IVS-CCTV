@@ -81,6 +81,8 @@ test('tautan ke kamera yang tidak ada memberi jalan keluar', async ({ page }) =>
 
 test('grid menampilkan semua kamera, dan susunannya diingat', async ({ page }) => {
   await loginNew(page, 'employee')
+  // Bilah alert juga memuat jam.
+  await page.route('**/alerts?open=true', (route) => route.fulfill({ json: [] }))
   await page.goto('/live')
   await expect(page.locator('.live-stage video')).toHaveCount(2)
   await expect

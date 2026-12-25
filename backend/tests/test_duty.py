@@ -38,7 +38,7 @@ def test_duty_at_jakarta(now, starts, ends, expected):
     ("08:00", "17:00", ("2026-12-24T01:00Z", "2026-12-24T10:00Z")),
     ("17:00", "02:00", ("2026-12-24T10:00Z", "2026-12-24T19:00Z")),
     (None, None, ("2026-12-23T17:00Z", "2026-12-24T17:00Z")),
-    ("08:00", "08:00", ("2026-12-24T01:00Z", "2026-12-25T01:00Z")),
+    ("08:00", "08:00", ("2026-12-23T17:00Z", "2026-12-24T17:00Z")),
 ])
 def test_duty_on_jakarta(starts, ends, expected):
     assert duty_on(date(2026, 12, 24), clock(starts), clock(ends), JAKARTA) == tuple(at(text) for text in expected)

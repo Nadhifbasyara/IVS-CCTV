@@ -11,7 +11,7 @@ const SUMMARY = {
   day: '2026-12-24',
   visitors: 21,
   tables: { occupied: 3, total: 4, unknown: 0 },
-  queue: { people: 2, zones: 1 },
+  queue: { people: 2, zones: 1, unknown: 0 },
   areas: { empty: 1, total: 1, unknown: 0 },
   hours: [hour(0, 7, 2), hour(1, null), hour(2, 14), hour(3, 0)],
   sample: true,
@@ -58,7 +58,7 @@ test('jam tanpa data digambar berbeda dari jam bernilai 0', async ({ page }) => 
 })
 
 test('zona yang belum digambar dijelaskan, bukan ditulis 0', async ({ page }) => {
-  const missing = { visitors: null, hours: [hour(0, null)], queue: { people: null, zones: 0 }, missing: ['door', 'queue'] }
+  const missing = { visitors: null, hours: [hour(0, null)], queue: { people: null, zones: 0, unknown: 0 }, missing: ['door', 'queue'] }
   await loginNew(page, 'admin')
   await mock(page, missing)
   await page.goto('/ringkasan')
@@ -79,7 +79,7 @@ test('kamera yang tidak diamati tidak terlihat seperti toko kosong', async ({ pa
     visitors: null,
     hours: [hour(0, null)],
     tables: { occupied: 1, total: 4, unknown: 1 },
-    queue: { people: null, zones: 1 },
+    queue: { people: null, zones: 1, unknown: 1 },
     areas: { empty: 0, total: 2, unknown: 2 },
   })
   await page.goto('/ringkasan')
@@ -100,6 +100,23 @@ test('alert terbuka tampil satu kali, di bagian yang perlu ditindaklanjuti', asy
   await expect(todo.getByRole('listitem')).toContainText('Antrean Kasir panjang 6 menit')
   await expect(todo.getByRole('link', { name: 'Lihat kamera' })).toHaveAttribute('href', '/live/5')
   await expect(page.getByText('Antrean Kasir panjang 6 menit')).toHaveCount(1)
+})
+
+test('antrean yang sebagian kameranya mati menyebut yang tidak diketahui', async ({ page }) => {
+  await loginNew(page, 'employee')
+  await mock(page, { queue: { people: 0, zones: 2, unknown: 1 } })
+  await page.goto('/ringkasan')
+  await expect(card(page, 'Antrean')).toContainText('1 antrean tidak diketahui')
+})
+
+test('alert yang gagal dimuat tidak disebut aman', async ({ page }) => {
+  await loginNew(page, 'employee')
+  await mock(page)
+  await page.route('**/alerts?open=true', (route) => route.fulfill({ status: 500, body: '' }))
+  await page.goto('/ringkasan')
+  await expect(page.getByText('Alert tidak bisa dimuat.')).toBeVisible()
+  await expect(page.getByText('Belum diketahui, karena alert belum dimuat.')).toBeVisible()
+  await expect(page.getByText('Tidak ada yang perlu ditindaklanjuti')).toHaveCount(0)
 })
 
 test('data asli dari server tampil, dan kegagalan diberitahukan', async ({ page }) => {

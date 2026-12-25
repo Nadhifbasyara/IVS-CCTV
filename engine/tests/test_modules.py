@@ -173,3 +173,20 @@ def test_smallest_example_in_docs_runs(tmp_path):
     runner = ModuleRunner(load_modules(tmp_path), ("contoh",), [zone(1)])
     (visit,) = runner.update(frame(0, Box(0.45, 0.2, 0.1, 0.3, 0.9)))
     assert isinstance(visit, Visit) and visit.zone_id == 1
+
+
+def test_bad_values_are_blamed_on_the_module(tmp_path, caplog):
+    """Nilai yang salah di catatan yang benar tidak boleh sampai ke Recorder, karena dipakai semua kamera."""
+    write(tmp_path, "a_rusak", code=ECHO.replace("Visit(z.id, 0,", "Visit(z.id, None,"))
+    write(tmp_path, "b_daftar", code=ECHO.replace("Visit(z.id, 0,", "Visit(z.id, [1],"))
+    write(tmp_path, "c_baik")
+    runner = ModuleRunner(load_modules(tmp_path), ("a_rusak", "b_daftar", "c_baik"), [zone(1)])
+    assert [record.person for record in runner.update(frame())] == [0]
+    assert "modul a_rusak gagal" in caplog.text and "modul b_daftar gagal" in caplog.text
+
+
+def test_numpy_values_become_plain(tmp_path):
+    code = ECHO.replace("Visit(z.id, 0,", "Visit(z.id, numpy.int64(3),")
+    write(tmp_path, "hitung", code="import numpy\n" + code)
+    (visit,) = ModuleRunner(load_modules(tmp_path), ("hitung",), [zone(1)]).update(frame())
+    assert type(visit.person) is int and visit.person == 3

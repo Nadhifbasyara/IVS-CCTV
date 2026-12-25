@@ -3,8 +3,9 @@
 Setiap perintah menulis nilai akhir, bukan menambah, jadi aman diulang.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
+from operator import index
 from typing import ClassVar
 
 from psycopg.types.json import Jsonb
@@ -173,3 +174,26 @@ class CameraHourRow:
 
 
 Record = Period | Visit | Crossing | CameraHourRow
+
+
+def _text(value: object) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"harus teks, bukan {type(value).__name__}")
+    return str(value)
+
+
+_PLAIN = {
+    int: lambda value: int(index(value)),
+    int | None: lambda value: None if value is None else int(index(value)),
+    float: float,
+    bool: bool,
+    str: _text,
+    tuple[float, ...]: lambda values: tuple(map(float, values)),
+}
+
+
+def plain(record: Record) -> Record:
+    """Isi catatan sebagai tipe Python biasa, karena modul bisa menghasilkan angka numpy.
+
+    Nilai yang tipenya salah ditolak di sini, sebelum masuk antrean yang dipakai semua kamera."""
+    return replace(record, **{f.name: _PLAIN[f.type](getattr(record, f.name)) for f in fields(record)})

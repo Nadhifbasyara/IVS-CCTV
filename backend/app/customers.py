@@ -46,8 +46,10 @@ class TablesNow(BaseModel):
 
 
 class QueueNow(BaseModel):
+    # Hanya dari antrean yang diketahui.
     people: int | None
     zones: int
+    unknown: int
 
 
 class AreasNow(BaseModel):
@@ -136,6 +138,7 @@ class _Day:
         # Data contoh tidak boleh tercampur dengan data asli.
         self.sources = real or sources
         self.sample = bool(sources) and not real
+        self.observed = self._observed()
 
     def _hours(self, *columns) -> Select:
         return (
@@ -172,9 +175,19 @@ class _Day:
         query = query.where(CameraHour.camera_id == camera_id, CameraHour.source.in_(self.sources))
         return [(seconds, cells) for seconds, cells in self._db.execute(query)]
 
-    def cameras(self) -> set[int]:
-        query = self._hours(CameraHour.camera_id).where(CameraHour.observed_seconds > 0)
-        return set(self._db.scalars(query.where(CameraHour.source.in_(self.sources)).distinct()))
+    def _observed(self) -> list[tuple[int, datetime, datetime]]:
+        """Kamera, jam, dan frame terakhirnya di jam itu."""
+        query = self._hours(CameraHour.camera_id, CameraHour.hour, CameraHour.observed_at)
+        query = query.where(CameraHour.observed_seconds > 0, CameraHour.source.in_(self.sources))
+        return [tuple(row) for row in self._db.execute(query)]
+
+    def observed_hours(self, zone: Zone) -> set[datetime]:
+        """Jam saat zona ini teramati. Sebelum zonanya digambar, kameranya belum menghitung apa pun."""
+        return {
+            _floor(hour)
+            for camera_id, hour, last in self.observed
+            if camera_id == zone.camera_id and last > zone.created_at
+        }
 
     def visits(self) -> dict[int, list[ZoneVisit]]:
         found: dict[int, list[ZoneVisit]] = {}
@@ -184,13 +197,7 @@ class _Day:
 
     def doors(self, zones: Iterable[Zone]) -> tuple[list[Hour], int | None]:
         """Pengunjung per jam, dan jumlah yang keluar."""
-        cameras = {zone.camera_id for zone in zones if zone.kind is ZoneKind.door}
-        query = self._hours(CameraHour.hour).where(
-            CameraHour.camera_id.in_(cameras),
-            CameraHour.observed_seconds > 0,
-            CameraHour.source.in_(self.sources),
-        )
-        observed = {_floor(hour) for hour in self._db.scalars(query)}
+        observed = {hour for zone in zones if zone.kind is ZoneKind.door for hour in self.observed_hours(zone)}
         new, returning, out = {}, {}, 0
         query = self._crossings(DoorCrossing.at, DoorCrossing.direction, DoorCrossing.returning)
         for at, direction, again in self._db.execute(query.where(DoorCrossing.source.in_(self.sources))):
@@ -244,9 +251,16 @@ def summary(db: Session, store: Store, now: datetime) -> Summary:
         elif visits or zone.camera_id not in watched:
             tables.unknown += 1
 
-    queues = by_kind[ZoneKind.queue]
-    waiting = [visit for zone in queues for visit in current.get(zone.id, []) if is_fresh(visit, now)]
-    seen = bool(waiting) or any(zone.camera.enabled and zone.camera_id in watched for zone in queues)
+    queues, people = QueueNow(people=None, zones=len(by_kind[ZoneKind.queue]), unknown=0), 0
+    for zone in by_kind[ZoneKind.queue]:
+        visits = current.get(zone.id, [])
+        waiting = sum(is_fresh(visit, now) for visit in visits)
+        if not zone.camera.enabled or not waiting and (visits or zone.camera_id not in watched):
+            queues.unknown += 1
+        else:
+            people += waiting
+    if queues.unknown < queues.zones:
+        queues.people = people
 
     areas = AreasNow(empty=0, total=len(by_kind[ZoneKind.work_area]), unknown=0)
     sample_area = False
@@ -263,7 +277,7 @@ def summary(db: Session, store: Store, now: datetime) -> Summary:
         day=today,
         visitors=_total(hours),
         tables=tables,
-        queue=QueueNow(people=len(waiting) if seen else None, zones=len(queues)),
+        queue=queues,
         areas=areas,
         hours=hours,
         sample=day.sample or sample_area,
@@ -290,7 +304,7 @@ def customers(db: Session, store: Store, day: date, now: datetime) -> Customers:
     zones = _zones(db, store)
     data = _Day(db, store, day)
     hours, out = data.doors(zones)
-    visits, cameras = data.visits(), data.cameras()
+    visits = data.visits()
     tables, queues = [], []
     for zone in zones:
         own = visits.get(zone.id, [])
@@ -302,7 +316,7 @@ def customers(db: Session, store: Store, day: date, now: datetime) -> Customers:
                 TableDay(
                     zone_id=zone.id,
                     name=zone.name,
-                    observed=bool(own) or zone.camera_id in cameras,
+                    observed=bool(own) or bool(data.observed_hours(zone)),
                     visits=len(own),
                     occupied_seconds=occupied,
                     median_seconds=middle,
@@ -315,7 +329,7 @@ def customers(db: Session, store: Store, day: date, now: datetime) -> Customers:
                 QueueDay(
                     zone_id=zone.id,
                     name=zone.name,
-                    observed=bool(own) or zone.camera_id in cameras,
+                    observed=bool(own) or bool(data.observed_hours(zone)),
                     people=len(own),
                     median_seconds=middle,
                     max_seconds=longest,
