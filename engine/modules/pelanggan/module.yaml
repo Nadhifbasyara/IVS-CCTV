@@ -1,0 +1,5 @@
+name: pelanggan
+version: "1.0"
+contract: "2.0"
+description: Pengunjung di pintu, lama di meja, lama antre, dan heatmap
+zones: [door, table, queue]

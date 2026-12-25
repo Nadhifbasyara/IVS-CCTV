@@ -15,12 +15,12 @@ import psycopg
 
 from ivs_engine.cameras import changes, fetch_cameras, fetch_zones
 from ivs_engine.marker import find_red_square
-from ivs_engine.modules import Frame, ModuleRunner, Track, load_modules
+from ivs_engine.modules import Frame, ModuleRunner, load_modules
 from ivs_engine.packet import Box, BoxPacket
 from ivs_engine.pipeline import CameraPipeline, Gst
 from ivs_engine.publish import QUEUE_SIZE, publish, put_latest
 from ivs_engine.recorder import Recorder
-from ivs_engine.sample import sample_boxes
+from ivs_engine.sample import sample_tracks
 
 REFRESH_SECONDS = 10
 RESTART_SECONDS = 1
@@ -77,14 +77,14 @@ async def main() -> None:
         def on_frame(frame, image) -> None:
             boxes: tuple[Box, ...]
             if mode == "sample":
-                boxes = sample_boxes(path, frame.t_ms)
+                tracks = sample_tracks(path, frame.t_ms)
+                boxes = tuple(track.box for track in tracks)
+                if runner is not None:
+                    # Waktu asli, sebelum digeser DEBUG_OFFSET_MS.
+                    recorder.put(runner.update(Frame(frame.t_ms, tracks)))
             else:
                 box = find_red_square(image)
                 boxes = (box,) if box else ()
-            # Waktu asli, sebelum digeser DEBUG_OFFSET_MS.
-            if runner is not None:
-                tracks = tuple(Track(box.track_id, box, None, False) for box in boxes)
-                recorder.put(runner.update(Frame(frame.t_ms, tracks)))
             rtp = (frame.rtp + offset_ms * 90) % 2**32
             packet = BoxPacket(path, frame.t_ms + offset_ms, rtp, boxes, mode)
             if log_packets:
