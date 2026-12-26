@@ -13,6 +13,9 @@ Diuji pada 24 Desember 2026 di laptop, dengan backend, database, MediaMTX, dan C
 | Menggambar, mengubah, menghapus zona (Fase 3) | Ya, semua toko | Ya | Tidak |
 | Melihat status area kerja dan alert (Fase 4) | Ya, semua toko | Ya | Ya |
 | Melihat riwayat area kerja, menandai alert sudah dibaca (Fase 4) | Ya, semua toko | Ya | Tidak |
+| Melihat Ringkasan (Fase 5A) | Ya, semua toko | Ya | Ya |
+| Melihat halaman Pelanggan dan heatmap (Fase 5A) | Ya, semua toko | Ya | Tidak |
+| Melihat nomor orang di Live (Fase 5A) | Ya, semua toko | Ya | Tidak, nomornya tidak dikirim |
 | Menambah dan menonaktifkan pegawai | Ya, semua toko | Ya | Tidak |
 | Menambah admin toko | Ya | Tidak | Tidak |
 | Menambah dan menonaktifkan toko | Ya | Tidak | Tidak |
@@ -37,7 +40,7 @@ Data toko lain dijawab 404, bukan 403, supaya orang luar tidak tahu nomor kamera
 
 Baris "menunjuk ke aliran toko lain" dan "MediaMTX dimulai ulang" diperiksa dengan skrip terpisah, jadi tidak termasuk tes otomatis. Baris "toko dinonaktifkan" dan "pemutusan gagal" diuji di `backend/tests/test_live_access.py` dengan tiruan MediaMTX. Baris lainnya ada di `backend/tests/test_routes_guarded.py` dan `web/e2e/access.spec.ts`.
 
-Uji hak akses untuk zona ada di [hasil Fase 3](fase-3-zona.md), dan untuk area kerja serta alert di [hasil Fase 4](fase-4-area-kerja.md).
+Uji hak akses untuk zona ada di [hasil Fase 3](fase-3-zona.md), untuk area kerja serta alert di [hasil Fase 4](fase-4-area-kerja.md), dan untuk data pelanggan di [hasil Fase 5A](fase-5a-pelanggan.md).
 
 ## Sinkronisasi setelah ada login
 

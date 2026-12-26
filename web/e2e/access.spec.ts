@@ -47,6 +47,9 @@ test('admin toko lain tidak bisa menyentuh Toko A', async ({ page }) => {
     ['GET', `/api/stores/${store.id}/alerts?open=true`],
     ['GET', `/api/stores/${store.id}/alerts/unread`],
     ['POST', `/api/stores/${store.id}/alerts/read`, { up_to: 1 }],
+    ['GET', `/api/stores/${store.id}/summary`],
+    ['GET', `/api/stores/${store.id}/customers?day=2026-12-24`],
+    ['GET', `/api/cameras/${camera.id}/heatmap?day=2026-12-24`],
   ]
   for (const [method, url, data] of attempts) {
     expect((await page.request.fetch(url, { method, data })).status(), `${method} ${url}`).toBe(404)
@@ -74,6 +77,8 @@ test('pegawai hanya bisa melihat', async ({ page }) => {
     ['POST', `/api/users/${id}/password`, { new: 'sandi-xxxx' }],
     ['GET', `/api/stores/${store.id}/work-areas/history?day=2026-12-24`],
     ['POST', `/api/stores/${store.id}/alerts/read`, { up_to: 1 }],
+    ['GET', `/api/stores/${store.id}/customers?day=2026-12-24`],
+    ['GET', `/api/cameras/${camera.id}/heatmap?day=2026-12-24`],
   ]
   for (const [method, url, data] of attempts) {
     expect((await page.request.fetch(url, { method, data })).status(), `${method} ${url}`).toBe(403)

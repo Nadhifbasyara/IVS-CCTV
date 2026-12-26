@@ -12,7 +12,7 @@ Setiap fase berakhir dengan sesuatu yang bisa dicoba. Rencana rinci suatu fase d
 | 2. Fondasi | Login, toko, tiga peran, pengaturan kamera, mode data contoh | Laptop (selesai) | [fase-2](fase-2-fondasi.md) |
 | 3. Live dan zona | Menggambar zona di browser (grid 9 kamera sudah dibuat di akhir Fase 2) | Laptop (selesai) | [fase-3](fase-3-live-dan-zona.md) |
 | 4. Area kerja dan alert | Status terisi/kosong, alert di website dan Telegram | Laptop (selesai) | [fase-4](fase-4-area-kerja-dan-alert.md) |
-| 5A. Pelanggan dasar | Deteksi orang sungguhan, pengunjung, meja, antrean, heatmap, Ringkasan | Laptop, PC lab | [fase-5a](fase-5a-pelanggan-dasar.md), menunggu persetujuan |
+| 5A. Pelanggan dasar | Deteksi orang sungguhan, pengunjung, meja, antrean, heatmap, Ringkasan | Laptop (selesai, kecuali ketepatan yang menunggu catatan manual), lalu PC lab (menunggu) | [fase-5a](fase-5a-pelanggan-dasar.md) |
 | 5B. Waktu tunggu | Mengenali pelayan, tunggu pelayan, tunggu pesanan | Laptop, PC lab | Setelah 5A dan video uji tersedia |
 | 5C. Produktivitas pegawai | Shift, per tim, dan perkiraan per orang | Laptop, PC lab | Setelah 5B |
 | 6. Laporan | Ekspor CSV dan PDF | Laptop | Setelah Fase 5 |
@@ -29,7 +29,7 @@ Setiap fase berakhir dengan sesuatu yang bisa dicoba. Rencana rinci suatu fase d
 | Persetujuan dosen pembimbing atas perubahan di bagian 13 rancangan | Sebelum Fase 2 |
 | Token bot dari @BotFather, disimpan di `.env` dan tidak dikirim lewat chat | 4 |
 | Persetujuan dosen pembimbing atas bagian 8 [rancangan Fase 5](../rancangan-fase-5.md) | Sebelum 5A |
-| Catatan manual dari `resto1.mp4`: jumlah orang dan kapan meja terisi | 5A |
+| Catatan manual dari `resto1.mp4`: jumlah orang dan kapan meja terisi. Lembarnya di `media/catatan-resto1/` | 5A |
 | Video minimal 30 menit dengan 10 kunjungan pelayan dan 2 pegawai berbeda, beserta catatan manualnya | 5B |
 | Info jaringan lab: IP publik, izin membuka port, izin kampus | 7 |
 
