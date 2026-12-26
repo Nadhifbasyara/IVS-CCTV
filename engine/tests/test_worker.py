@@ -1,4 +1,5 @@
 import threading
+import time
 
 from ivs_engine.worker import LatestWorker
 
@@ -65,3 +66,18 @@ def test_clock_going_back_is_accepted():
     worker = LatestWorker(lambda t_ms, item: None, fps=5)
     assert worker.put(60_000, None) and worker.put(0, None)
     worker.stop()
+
+
+def test_stop_waits_for_the_frame_being_processed():
+    started, results = threading.Event(), []
+
+    def work(t_ms, item):
+        started.set()
+        time.sleep(0.1)
+        results.append(t_ms)
+
+    worker = LatestWorker(work, fps=5)
+    worker.put(0, None)
+    assert started.wait(5)
+    worker.stop()
+    assert results == [0]

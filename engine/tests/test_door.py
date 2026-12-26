@@ -98,3 +98,24 @@ def test_repeated_frame_is_ignored():
     here = door()
     walk(here, [(0.3, 0.5)])
     assert here.update(frame(0, person(0.7, 0.5))) == []
+
+
+
+def test_crossing_completed_later():
+    here = door()
+    (first,) = walk(here, [(0.7, 0.5), (0.3, 0.5)])
+    assert (first.person, first.returning) == (None, False)
+    (completed,) = here.update(frame(2.6, person(0.3, 0.5, person=7, returning=True)))
+    assert completed.key == first.key
+    assert (completed.person, completed.returning) == (7, True)
+    # Sesudah itu orangnya memang sudah pernah masuk, tetapi catatan ini tidak berubah lagi.
+    assert here.update(frame(2.8, person(0.3, 0.5, person=7, returning=True))) == []
+
+
+def test_only_the_first_entry_is_new_when_completed_later():
+    here = door()
+    assert [c.direction for c in walk(here, [(0.7, 0.5), (0.3, 0.5), (0.7, 0.5), (0.3, 0.5)])] == ["in", "out", "in"]
+    completed = here.update(frame(5, person(0.3, 0.5, person=7)))
+    assert [(c.direction, c.person, c.returning) for c in completed] == [
+        ("in", 7, False), ("out", 7, True), ("in", 7, True),
+    ]

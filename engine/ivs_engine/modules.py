@@ -4,6 +4,7 @@ Kontraknya dijelaskan di docs/kontrak-modul.md.
 """
 
 import importlib
+import json
 import logging
 import re
 import sys
@@ -127,11 +128,44 @@ class ModuleRunner:
         self._clock = clock
         self._running: dict[str, Analyzer] = {}
         self._logged: dict[str, float] = {}
+        self._remembered: dict[str, dict] = {}
         self._applied: tuple[tuple[str, ...], tuple[ZoneConfig, ...]] | None = None
         self.configure(enabled, zones)
 
     def configure(self, enabled: Iterable[str], zones: Iterable[ZoneConfig]) -> None:
         self._wanted = tuple(enabled), tuple(zones)
+
+    def names(self) -> tuple[str, ...]:
+        return self._wanted[0]
+
+    def state(self) -> dict[str, dict]:
+        """Ingatan setiap modul. Dipanggil dari thread yang sama dengan `update`."""
+        states = {}
+        for name, analyzer in self._running.items():
+            try:
+                state = analyzer.state()
+                json.dumps(state)
+                if not isinstance(state, dict):
+                    raise TypeError("ingatannya bukan dict")
+            except Exception as error:
+                self._failed(name, error)
+            else:
+                states[name] = state
+        return states
+
+    def restore(self, states: Mapping[str, dict]) -> None:
+        """Dipanggil dari thread yang sama dengan `update`. Modul yang belum mulai menerimanya saat mulai."""
+        self._remembered = dict(states)
+        for name in self._running:
+            self._give_back(name)
+
+    def _give_back(self, name: str) -> None:
+        state = self._remembered.pop(name, None)
+        if state is not None:
+            try:
+                self._running[name].restore(state)
+            except Exception as error:
+                self._failed(name, error)
 
     def update(self, frame: Frame) -> list[Record]:
         wanted = self._wanted
@@ -168,6 +202,7 @@ class ModuleRunner:
                     self._running[name].set_zones(own)
                 else:
                     self._running[name] = spec.analyzer(own)
+                    self._give_back(name)
             except Exception as error:
                 self._failed(name, error)
 

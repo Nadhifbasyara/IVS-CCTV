@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 
 from app.alerts import CHECK_SECONDS, CameraWatch, check_areas, check_queues
 from app.analytics_status import AnalyticsStatus
+from app.customers import purge_states
 from app.db import make_engine, open_session
 from app.fields import validation_error
 from app.media import MediaMtx, MediaServer, MediaServerError, reconcile
@@ -35,6 +36,7 @@ from app.viewers import Viewers
 
 RECONCILE_SECONDS = 10
 KICK_RETRY_SECONDS = 1
+PURGE_SECONDS = 600
 
 log = logging.getLogger("uvicorn.error")
 
@@ -94,6 +96,19 @@ def create_app(
                     log.error("alert gagal diperiksa: %s", type(error).__name__)
             await asyncio.sleep(CHECK_SECONDS)
 
+    def purge_once() -> None:
+        with open_session(engine) as db:
+            purge_states(db, datetime.now(UTC))
+
+    async def keep_purging() -> None:
+        # Bukan oleh mesin analitik, karena mesin itu bisa sedang mati saat hari berganti.
+        while True:
+            try:
+                await run_in_threadpool(purge_once)
+            except Exception as error:
+                log.error("ciri orang kemarin gagal dihapus: %s", type(error).__name__)
+            await asyncio.sleep(PURGE_SECONDS)
+
     def send_once() -> None:
         with open_session(engine) as db:
             send_pending(db, bot, datetime.now(UTC))
@@ -113,7 +128,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        jobs = [keep_reconciled, keep_kicking, keep_checking] if background else []
+        jobs = [keep_reconciled, keep_kicking, keep_checking, keep_purging] if background else []
         stop = threading.Event()
         if background and bot is not None:
             jobs.append(keep_sending)

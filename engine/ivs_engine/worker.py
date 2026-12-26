@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 LOG_EVERY = 300
+STOP_SECONDS = 5
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +36,8 @@ class LatestWorker:
         self._waiting: tuple[int, Any] | None = None
         self._stopped = False
         self._errors = 0
-        threading.Thread(target=self._run, daemon=True).start()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
 
     def put(self, t_ms: int, item: Any) -> bool:
         """False jika frame ini tidak perlu diproses."""
@@ -47,9 +49,11 @@ class LatestWorker:
         return True
 
     def stop(self) -> None:
+        """Menunggu frame yang sedang diproses. Sesudah ini tidak ada lagi yang berjalan."""
         with self._changed:
             self._stopped = True
             self._changed.notify()
+        self._thread.join(STOP_SECONDS)
 
     def _run(self) -> None:
         while True:

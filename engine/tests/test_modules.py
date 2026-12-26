@@ -190,3 +190,52 @@ def test_numpy_values_become_plain(tmp_path):
     write(tmp_path, "hitung", code="import numpy\n" + code)
     (visit,) = ModuleRunner(load_modules(tmp_path), ("hitung",), [zone(1)]).update(frame())
     assert type(visit.person) is int and visit.person == 3
+
+
+REMEMBERS = """
+class Analyzer:
+    def __init__(self, zones): self.count = 0
+    def set_zones(self, zones): pass
+    def update(self, frame):
+        self.count += 1
+        return []
+    def state(self): return {"count": self.count}
+    def restore(self, state): self.count = state["count"]
+"""
+
+
+def test_state_is_given_back_after_restart(tmp_path):
+    write(tmp_path, "ingat", code=REMEMBERS)
+    specs = load_modules(tmp_path)
+    before = ModuleRunner(specs, ["ingat"], [])
+    before.update(frame())
+    before.update(frame())
+    assert before.state() == {"ingat": {"count": 2}}
+
+    after = ModuleRunner(specs, ["ingat"], [])
+    assert after.names() == ("ingat",)
+    after.restore(before.state())
+    after.update(frame())
+    assert after.state() == {"ingat": {"count": 3}}
+
+
+def test_old_state_is_not_given_to_a_module_enabled_again(tmp_path):
+    write(tmp_path, "ingat", code=REMEMBERS)
+    runner = ModuleRunner(load_modules(tmp_path), ["ingat"], [])
+    runner.restore({"ingat": {"count": 5}})
+    runner.update(frame())
+    runner.configure([], [])
+    runner.update(frame())
+    runner.configure(["ingat"], [])
+    runner.update(frame())
+    assert runner.state() == {"ingat": {"count": 1}}
+
+
+def test_broken_state_does_not_stop_the_module(tmp_path, caplog):
+    write(tmp_path, "ingat", code=REMEMBERS)
+    write(tmp_path, "rusak", code=REMEMBERS.replace('return {"count": self.count}', "return [object()]"))
+    runner = ModuleRunner(load_modules(tmp_path), ["ingat", "rusak"], [])
+    runner.restore({"ingat": {"lain": 1}})
+    runner.update(frame())
+    assert runner.state() == {"ingat": {"count": 1}}
+    assert "modul ingat gagal" in caplog.text and "modul rusak gagal" in caplog.text

@@ -1,9 +1,9 @@
 """Orang yang melewati garis pintu."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from ivs_engine.modules import Frame
+from ivs_engine.modules import Frame, Track
 from ivs_engine.records import Crossing
 from ivs_engine.work_area import GAP_MS, ZoneConfig
 
@@ -47,6 +47,8 @@ class Door:
         self._length = math.dist(self._a, self._b)
         self._last_ms: int | None = None
         self._sides: dict[int, _Side] = {}
+        # Lintasan yang orangnya belum dikenali, per ID pelacakan.
+        self._unknown: dict[int, list[Crossing]] = {}
 
     def update(self, frame: Frame) -> list[Crossing]:
         t_ms = frame.t_ms
@@ -57,6 +59,7 @@ class Door:
         # Setelah lama tidak terlihat, jalan yang ditempuh orang itu tidak diketahui.
         for id in [id for id, side in self._sides.items() if t_ms - side.seen_ms > GAP_MS]:
             crossings += self._settle(id, self._sides.pop(id))
+            self._unknown.pop(id, None)
         for track in frame.tracks:
             distance = _cross(self._a, self._b, track.foot) / self._length
             certain, right = abs(distance) > MARGIN, distance > 0
@@ -78,7 +81,18 @@ class Door:
         for id, side in self._sides.items():
             if side.switch is not None and t_ms - side.switch.at_ms >= HOLD_MS:
                 crossings += self._settle(id, side)
+        for track in frame.tracks:
+            if track.person is not None:
+                crossings += self._complete(track)
         return crossings
+
+    def _complete(self, track: Track) -> list[Crossing]:
+        """Catatan yang sama, sekarang dengan nomor orangnya."""
+        completed, returning = [], track.returning
+        for crossing in self._unknown.pop(track.id, ()):
+            completed.append(replace(crossing, person=track.person, returning=returning))
+            returning = returning or crossing.direction == "in"
+        return completed
 
     def _settle(self, track_id: int, side: _Side) -> list[Crossing]:
         """Sisi yang baru menjadi pasti. Waktunya tetap saat garis dilewati."""
@@ -90,7 +104,10 @@ class Door:
         if not passed:
             return []
         direction = "in" if side.right else "out"
-        return [Crossing(self._zone_id, track_id, switch.at_ms, direction, switch.person, switch.returning)]
+        crossing = Crossing(self._zone_id, track_id, switch.at_ms, direction, switch.person, switch.returning)
+        if crossing.person is None:
+            self._unknown.setdefault(track_id, []).append(crossing)
+        return [crossing]
 
     def _passes(self, start: Point, end: Point) -> bool:
         """Kedua titik sudah pasti berseberangan, jadi cukup diperiksa bahwa jalurnya melewati

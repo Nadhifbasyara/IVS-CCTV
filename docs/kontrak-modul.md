@@ -38,7 +38,7 @@ Harus berisi `class Analyzer` dengan lima fungsi:
 | `state()` | Mengembalikan ingatan modul berupa `dict` yang bisa dijadikan JSON |
 | `restore(state)` | Mengembalikan ingatan setelah mesin dimulai ulang di hari yang sama |
 
-`state` dan `restore` mulai dipakai bersama Re-ID (Fase 5A Task 5). Isinya tidak boleh berupa gambar orang.
+Ingatan disimpan tiap 30 detik dan saat mesin berhenti, di tabel `module_states`, lalu dihapus setelah harinya berakhir di toko itu. `dict` kosong berarti tidak ada yang perlu diingat. `restore` dipanggil sebelum `update` pertama, atau di tengah jalan jika database sempat mati. Saat ini ingatan hanya dipakai saat mendeteksi orang sungguhan, bukan di mode data contoh. Isinya tidak boleh berupa gambar orang.
 
 Satu `Analyzer` hanya dipanggil dari satu thread, jadi tidak perlu pengunci.
 
@@ -51,7 +51,7 @@ Satu `Analyzer` hanya dipanggil dari satu thread, jadi tidak perlu pengunci.
 | `Track.id` | Nomor pelacakan. Bisa berganti walaupun orangnya sama |
 | `Track.box` | Kotak `x, y, w, h` bernilai 0-1, dengan `x, y` di kiri atas |
 | `Track.person` | Nomor dari Re-ID, atau `None` jika belum dikenali |
-| `Track.returning` | Benar jika orang itu sudah pernah masuk hari ini |
+| `Track.returning` | Benar jika orang itu sudah pernah masuk lewat pintu hari ini, di kamera yang sama |
 | `Track.foot` | Titik tengah bawah kotak, dipakai untuk menentukan posisi orang |
 | `ZoneConfig` | `id`, `kind`, `points` (0-1), dan `empty_after_ms` |
 

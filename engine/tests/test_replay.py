@@ -55,6 +55,8 @@ def test_output_is_one_json_per_line(tmp_path, monkeypatch):
     zones.write_text(json.dumps(TABLE))
     monkeypatch.setattr("ivs_engine.replay.read_video", lambda _path: video())
     monkeypatch.setattr("ivs_engine.replay.Detector", lambda _path: SeatedPerson())
+    monkeypatch.setattr("ivs_engine.replay.Embedder", lambda _path: None)
+    monkeypatch.setattr("ivs_engine.replay.Identifier", lambda _embedder, _gallery: None)
     main(["video.mp4", "--zones", str(zones), "--out", str(out)])
     rows = [json.loads(line) for line in out.read_text().splitlines()]
     assert [row["zone_id"] for row in rows if row["type"] == "Visit"] == [7]

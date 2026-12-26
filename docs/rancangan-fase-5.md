@@ -99,7 +99,7 @@ Aturan [usulan]:
 - Memakai model Re-ID yang sudah dilatih. Pencocokan dilakukan saat orang baru muncul dan diulang sesekali, bukan di setiap frame, untuk menghemat GPU.
 - Pencocokan hanya di dalam satu kamera. Pegawai yang terlihat di dua kamera tercatat sebagai dua orang.
 - Dua orang yang terlihat bersamaan tidak mungkin orang yang sama.
-- Kalau dua calon hampir sama miripnya, orang itu masuk ke "pegawai tidak dikenali", bukan ditebak. Kunjungannya tetap masuk hitungan tim.
+- Kalau dua calon hampir sama miripnya, orang itu masuk ke "pegawai tidak dikenali", bukan ditebak. Kunjungannya tetap masuk hitungan tim. Kecuali kedua calon itu juga mirip satu sama lain dan belum pernah terlihat bersamaan: keduanya dianggap satu orang yang terlanjur punya dua nomor (lihat [hasil Re-ID](hasil/fase-5a-reid.md)).
 - Nomor pegawai berlaku satu hari dan mulai lagi besoknya. Nomornya tampil pada kotak di halaman Live untuk admin.
 - Admin bisa menggabungkan dua nomor yang ternyata orang yang sama, dan memberinya nama untuk hari itu.
 - Ciri penampilan berupa angka, disimpan sampai akhir hari lalu dihapus. Gambarnya tidak disimpan.

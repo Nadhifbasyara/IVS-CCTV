@@ -10,7 +10,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import Select, select
+from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
 from app.alerts import is_fresh, latest_period, open_visits, watched_cameras
@@ -21,6 +21,7 @@ from app.models import (
     CameraHour,
     Direction,
     DoorCrossing,
+    ModuleState,
     Store,
     VisitState,
     Zone,
@@ -356,3 +357,12 @@ def heatmap(db: Session, camera: Camera, day: date) -> Heat:
     return Heat(
         columns=COLUMNS, rows=ROWS, seconds=seconds, observed_seconds=observed, sample=data.sample and observed > 0
     )
+
+
+def purge_states(db: Session, now: datetime) -> None:
+    """Ciri penampilan hanya boleh disimpan sampai harinya berakhir, menurut jam tokonya."""
+    for store in db.scalars(select(Store)):
+        cameras = select(Camera.id).where(Camera.store_id == store.id)
+        today = now.astimezone(ZoneInfo(store.timezone)).date()
+        db.execute(delete(ModuleState).where(ModuleState.camera_id.in_(cameras), ModuleState.day < today))
+    db.commit()

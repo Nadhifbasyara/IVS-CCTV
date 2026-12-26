@@ -2,8 +2,8 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
-from app.customers import business_day, customers, heatmap, summary
-from app.models import ZoneKind
+from app.customers import business_day, customers, heatmap, purge_states, summary
+from app.models import ModuleState, ZoneKind
 
 DAY = date(2026, 12, 24)
 LINE = [(0.1, 0.5), (0.9, 0.5)]
@@ -211,3 +211,20 @@ def test_store_open_around_the_clock(db, make_store, make_camera, make_zone, mak
     make_hour(camera, jakarta(3))
     answer = summary(db, store, jakarta(4))
     assert (answer.day, answer.visitors, answer.hours[0].starts_at) == (DAY, 0, jakarta(0))
+
+
+def test_purge_states(db, make_store, make_camera):
+    """Pukul 23.30 di Jakarta sudah pukul 01.30 besoknya di Jayapura."""
+    now = jakarta(23, 30)
+    cameras = {zone: make_camera(make_store(timezone=zone)).id for zone in ("Asia/Jakarta", "Asia/Jayapura")}
+    for camera_id in cameras.values():
+        for days in (-1, 0, 1):
+            db.add(ModuleState(camera_id=camera_id, module=f"hari{days}", day=DAY + timedelta(days=days), state={}))
+    db.commit()
+    purge_states(db, now)
+    left = {(state.camera_id, state.module) for state in db.query(ModuleState)}
+    assert left == {
+        (cameras["Asia/Jakarta"], "hari0"),
+        (cameras["Asia/Jakarta"], "hari1"),
+        (cameras["Asia/Jayapura"], "hari1"),
+    }

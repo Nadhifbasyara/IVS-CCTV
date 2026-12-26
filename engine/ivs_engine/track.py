@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 import supervision as sv
 from trackers import ByteTrackTracker
+from trackers.utils.iou import IoU
 
 from ivs_engine.modules import Track
 from ivs_engine.packet import Box
@@ -16,6 +17,23 @@ PIXELS = np.array([WIDTH, HEIGHT, WIDTH, HEIGHT])
 # Di bawah ini kotak hanya meneruskan orang yang sudah dikenal.
 STRONG = 0.4
 KEEP_SECONDS = 2
+# Tumpang tindih minimal dengan perkiraan letaknya. Diukur pada resto1.mp4, lihat docs/hasil/fase-5a-reid.md.
+ALONE, CROWDED = 0.2, 0.4
+# Di atas ini dua kotak dianggap berdekatan.
+NEAR = 0.05
+
+
+class CrowdIoU(IoU):
+    """Orang yang sendirian boleh bergerak cepat. Di tempat ramai syaratnya lebih ketat, karena
+    nomor orang yang tertutup mudah pindah ke orang di sebelahnya."""
+
+    def compute(self, predicted: np.ndarray, found: np.ndarray) -> np.ndarray:
+        overlap = super().compute(predicted, found)
+        if overlap.size == 0:
+            return overlap
+        near = overlap > NEAR
+        crowded = (near.sum(axis=1, keepdims=True) > 1) | (near.sum(axis=0, keepdims=True) > 1)
+        return np.where(overlap >= np.where(crowded, CROWDED, ALONE), overlap, 0)
 
 
 class PersonTracker:
@@ -35,6 +53,9 @@ class PersonTracker:
             frame_rate=self._fps,
             track_activation_threshold=STRONG,
             high_conf_det_threshold=STRONG,
+            # Syaratnya sudah diperiksa CrowdIoU, yang memberi 0 jika tidak lolos.
+            minimum_iou_threshold=NEAR,
+            iou=CrowdIoU(),
         )
 
     def update(self, t_ms: int, boxes: list[Box]) -> list[Track]:

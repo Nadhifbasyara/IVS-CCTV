@@ -64,3 +64,23 @@ def test_clock_going_back_starts_over():
     tracker = PersonTracker(5)
     run(tracker, range(5), start=60_000)
     assert run(tracker, range(5))[4] == [2]
+
+
+def test_neighbour_does_not_take_over_a_number():
+    """Orang 1 tertutup. Orang ketiga muncul di antara dia dan orang 2, menutupi sebagian tempat keduanya."""
+    tracker = PersonTracker(5)
+    left, right, between = (Box(x, 0.4, 0.1, 0.3, 0.9) for x in (0.4, 0.51, 0.455))
+    for step in range(5):
+        before = ids(tracker.update(step * STEP, [left, right]))
+    assert sorted(before) == [1, 2]
+    for step in range(5, 9):
+        tracks = tracker.update(step * STEP, [right, between])
+    assert {track.box.x: track.id for track in tracks} == {0.51: 2, 0.455: 3}
+
+
+def test_brisk_walker_keeps_one_id():
+    """1,6 meter per detik, melintang: tiap langkah lebih dari setengah lebar kotaknya."""
+    tracker, seen = PersonTracker(5), set()
+    for step in range(20):
+        seen.update(ids(tracker.update(step * STEP, [Box(0.1 + 0.0235 * step, 0.4, 0.044, 0.22, 0.8)])))
+    assert seen == {1}
