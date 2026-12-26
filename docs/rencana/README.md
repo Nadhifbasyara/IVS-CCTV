@@ -12,7 +12,7 @@ Setiap fase berakhir dengan sesuatu yang bisa dicoba. Rencana rinci suatu fase d
 | 2. Fondasi | Login, toko, tiga peran, pengaturan kamera, mode data contoh | Laptop (selesai) | [fase-2](fase-2-fondasi.md) |
 | 3. Live dan zona | Menggambar zona di browser (grid 9 kamera sudah dibuat di akhir Fase 2) | Laptop (selesai) | [fase-3](fase-3-live-dan-zona.md) |
 | 4. Area kerja dan alert | Status terisi/kosong, alert di website dan Telegram | Laptop (selesai) | [fase-4](fase-4-area-kerja-dan-alert.md) |
-| 5A. Pelanggan dasar | Deteksi orang sungguhan, pengunjung, meja, antrean, heatmap, Ringkasan | Laptop (selesai, kecuali ketepatan yang menunggu catatan manual), lalu PC lab (menunggu) | [fase-5a](fase-5a-pelanggan-dasar.md) |
+| 5A. Pelanggan dasar | Deteksi orang sungguhan, pengunjung, meja, antrean, heatmap, Ringkasan | Laptop (selesai), lalu PC lab (menunggu) | [fase-5a](fase-5a-pelanggan-dasar.md) |
 | 5B. Waktu tunggu | Mengenali pelayan, tunggu pelayan, tunggu pesanan | Laptop, PC lab | Setelah 5A dan video uji tersedia |
 | 5C. Produktivitas pegawai | Shift, per tim, dan perkiraan per orang | Laptop, PC lab | Setelah 5B |
 | 6. Laporan | Ekspor CSV dan PDF | Laptop | Setelah Fase 5 |
