@@ -49,7 +49,7 @@ function Day({ data, now, timezone }: { data: Customers; now: Date; timezone: st
   const visitors = total(data.hours, 'visitors')
   return (
     <>
-      <p className="muted">Pegawai yang lewat pintu atau meja ikut terhitung. Lama di meja dan lama antre adalah nilai tengah.</p>
+      <p className="muted">Jumlah pengunjung dan yang kembali adalah perkiraan. Pegawai yang lewat pintu atau meja ikut terhitung. Lama di meja dan lama antre adalah nilai tengah.</p>
       <section aria-label="Pengunjung" className="customer-section">
         <h2>Pengunjung</h2>
         {visitors === null ? (

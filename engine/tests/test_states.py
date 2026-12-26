@@ -1,5 +1,5 @@
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 import psycopg
 import pytest
@@ -38,6 +38,9 @@ class Part:
     def restore(self, state):
         self.value = state
 
+    def new_day(self):
+        self.value = {"baru": True}
+
 
 class Modules:
     def __init__(self, **states):
@@ -55,27 +58,38 @@ class Modules:
 
 EVENING = ms(2026, 12, 26, 16, 59, 50)  # 23.59.50 di Jakarta
 MIDNIGHT = ms(2026, 12, 26, 17, 0, 0)
+JAKARTA = ("Asia/Jakarta", time(0))
 TODAY, TOMORROW = date(2026, 12, 26), date(2026, 12, 27)
 
 
 def test_day_follows_the_store():
-    assert day_of(EVENING, "Asia/Jakarta") == TODAY
-    assert day_of(MIDNIGHT, "Asia/Jakarta") == TOMORROW
-    assert day_of(EVENING, "Asia/Jayapura") == TOMORROW
+    assert day_of(EVENING, *JAKARTA) == TODAY
+    assert day_of(MIDNIGHT, *JAKARTA) == TOMORROW
+    assert day_of(EVENING, "Asia/Jayapura", time(0)) == TOMORROW
+
+
+def test_store_open_past_midnight_keeps_its_day():
+    """Buka sampai 02.00: pengunjung pukul 00.30 masih bagian dari hari sebelumnya."""
+    closes = time(2)
+    assert day_of(MIDNIGHT + 30 * 60_000, "Asia/Jakarta", closes) == TODAY
+    assert day_of(MIDNIGHT + 119 * 60_000, "Asia/Jakarta", closes) == TODAY
+    assert day_of(MIDNIGHT + 120 * 60_000, "Asia/Jakarta", closes) == TOMORROW
 
 
 def test_new_day_starts_empty():
+    """Tanpa membaca database, jadi tetap berjalan saat database mati."""
     store, reid, modules = FakeStore({(5, REID, TODAY): {"next": 9}}), Part(), Modules()
-    memory = Memory(store, 5, "Asia/Jakarta", reid)
+    memory = Memory(store, 5, *JAKARTA, reid)
     assert memory.ready(EVENING, modules) and reid.value == {"next": 9}
     reid.value = {"next": 10}
     assert memory.ready(EVENING + 5000, modules) and reid.value == {"next": 10}
-    assert memory.ready(MIDNIGHT, modules) and reid.value == {}
+    store.broken = True
+    assert memory.ready(MIDNIGHT, modules) and reid.value == {"baru": True}
 
 
 def test_saved_every_thirty_seconds_and_on_stop():
     store, reid, modules = FakeStore(), Part(), Modules(pelanggan={"a": 1}, pegawai={})
-    memory = Memory(store, 5, "Asia/Jakarta", reid)
+    memory = Memory(store, 5, *JAKARTA, reid)
     start = ms(2026, 12, 26, 3)
     memory.ready(start, modules)
     reid.value = {"next": 1}
@@ -95,7 +109,7 @@ def test_saved_every_thirty_seconds_and_on_stop():
 def test_modules_get_their_state_back():
     store = FakeStore({(5, "pelanggan", TODAY): {"a": 1}})
     modules = Modules(pelanggan={}, pegawai={})
-    Memory(store, 5, "Asia/Jakarta", Part()).ready(EVENING, modules)
+    Memory(store, 5, *JAKARTA, Part()).ready(EVENING, modules)
     assert modules.restored == {"pelanggan": {"a": 1}}
 
 
@@ -103,7 +117,7 @@ def test_not_ready_until_the_state_is_read():
     """Kalau tidak, nomor yang sudah dipakai hari itu diberikan lagi ke orang lain."""
     now = [0.0]
     store, reid = FakeStore({(5, REID, TODAY): {"next": 9}}), Part()
-    memory = Memory(store, 5, "Asia/Jakarta", reid, clock=lambda: now[0])
+    memory = Memory(store, 5, *JAKARTA, reid, clock=lambda: now[0])
     store.broken = True
     assert not memory.ready(EVENING, Modules())
     memory.keep(EVENING + 60_000, Modules(), now=True)
@@ -118,7 +132,7 @@ def test_not_ready_until_the_state_is_read():
 
 def test_failed_save_is_tried_again():
     store, reid = FakeStore(), Part()
-    memory = Memory(store, 5, "Asia/Jakarta", reid)
+    memory = Memory(store, 5, *JAKARTA, reid)
     memory.ready(EVENING, Modules())
     reid.value = {"next": 3}
     memory.keep(EVENING, Modules(), now=True)

@@ -4,7 +4,7 @@ Waktu yang tidak teramati selalu None, tidak pernah 0.
 """
 
 from collections.abc import Iterable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from statistics import median
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -114,6 +114,12 @@ def business_day(store: Store, now: datetime) -> date:
     duty = duty_at(now, store.opens_at, store.closes_at, store.timezone)
     moment = now if duty is None or duty == ALWAYS else duty[0]
     return moment.astimezone(ZoneInfo(store.timezone)).date()
+
+
+def day_start(store: Store) -> time:
+    """Jam `business_day` berganti, untuk mesin analitik."""
+    opens, closes = store.opens_at, store.closes_at
+    return closes if opens is not None and closes is not None and opens > closes else time()
 
 
 def _floor(moment: datetime) -> datetime:
@@ -360,9 +366,8 @@ def heatmap(db: Session, camera: Camera, day: date) -> Heat:
 
 
 def purge_states(db: Session, now: datetime) -> None:
-    """Ciri penampilan hanya boleh disimpan sampai harinya berakhir, menurut jam tokonya."""
+    """Ciri penampilan hanya boleh disimpan sampai harinya berakhir, menurut hari buka tokonya."""
     for store in db.scalars(select(Store)):
         cameras = select(Camera.id).where(Camera.store_id == store.id)
-        today = now.astimezone(ZoneInfo(store.timezone)).date()
-        db.execute(delete(ModuleState).where(ModuleState.camera_id.in_(cameras), ModuleState.day < today))
+        db.execute(delete(ModuleState).where(ModuleState.camera_id.in_(cameras), ModuleState.day < business_day(store, now)))
     db.commit()

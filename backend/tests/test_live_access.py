@@ -239,6 +239,7 @@ def test_internal_endpoints_need_token(client, make_store, make_camera):
             "rtsp_url": f"rtsp://mediamtx:8554/{camera.path}",
             "modules": ["pegawai"],
             "timezone": "Asia/Jayapura",
+            "day_starts_at": "00:00:00",
         }
     ]
     assert closed_code(client, "/internal/ingest") == 1008

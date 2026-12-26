@@ -3,6 +3,7 @@
 import json
 import urllib.request
 from dataclasses import dataclass
+from datetime import time
 
 from ivs_engine.work_area import ZoneConfig
 
@@ -13,6 +14,8 @@ class CameraConfig:
     rtsp_url: str
     modules: tuple[str, ...]
     timezone: str
+    # Jam hari buka berganti: tengah malam, atau jam tutup toko yang buka lewat tengah malam.
+    day_starts_at: time
 
     @property
     def id(self) -> int:
@@ -29,7 +32,11 @@ def fetch_cameras(backend_url: str, token: str) -> dict[str, CameraConfig]:
     """Kamera per nama aliran."""
     return {
         camera["path"]: CameraConfig(
-            camera["path"], camera["rtsp_url"], tuple(camera["modules"]), camera["timezone"]
+            camera["path"],
+            camera["rtsp_url"],
+            tuple(camera["modules"]),
+            camera["timezone"],
+            time.fromisoformat(camera["day_starts_at"]),
         )
         for camera in _get(backend_url, token, "cameras")
     }

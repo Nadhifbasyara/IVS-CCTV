@@ -2,7 +2,7 @@
 
 import logging
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.requests import HTTPConnection
@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from app.access import may_watch
 from app.analytics_status import Source
+from app.customers import day_start
 from app.db import Db
 from app.media import CAMERA_PREFIX, active_cameras
 from app.models import Zone, ZoneKind
@@ -45,6 +46,7 @@ class CameraConfig(BaseModel):
     rtsp_url: str
     modules: list[str]
     timezone: str
+    day_starts_at: time
 
 
 class ZoneConfig(BaseModel):
@@ -114,6 +116,7 @@ def cameras(db: Db, request: Request) -> list[CameraConfig]:
             rtsp_url=f"{base}/{camera.path}",
             modules=camera.modules,
             timezone=camera.store.timezone,
+            day_starts_at=day_start(camera.store),
         )
         for camera in active_cameras(db)
     ]

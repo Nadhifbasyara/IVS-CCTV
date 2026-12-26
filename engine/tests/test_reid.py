@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -227,3 +228,95 @@ def test_embedder_gives_unit_vectors():
 @needs_model
 def test_embedder_without_boxes():
     assert Embedder(MODEL).embed(IMAGE, []).shape == (0, 512)
+
+
+def test_numbers_of_one_person_are_merged():
+    gallery = Gallery(threshold=0.7, margin=0.05)
+    gallery.match(vector(0), set())
+    gallery.match(vector(10), {1})
+    gallery.match(vector(80), set())
+    gallery.separate(2, 3)
+    number, _ = gallery.match(vector(5), set())
+    assert len(gallery.state()["people"]) == 2
+    assert gallery.current(1) == gallery.current(2) == number
+    # Yang diketahui tentang nomor lama ikut pindah.
+    assert gallery.state()["apart"] == [sorted((number, 3))]
+
+
+def test_only_people_who_entered_are_remembered_all_day():
+    embedder = FakeEmbedder({0.1: 0, 0.4: 60, 0.7: 120})
+    identifier = Identifier(embedder, Gallery())
+    play(identifier, 0, 5, seen(1), seen(2, x=0.4))
+    identifier.learn([Crossing(1, 1, 0, "in", 1)])
+    # Sebelas menit kemudian hanya orang ketiga yang terlihat.
+    play(identifier, 3300, 5, seen(3, x=0.7))
+    assert list(identifier.state()["people"]) == ["1", "3"]
+    assert identifier.state()["apart"] == []
+
+
+def test_visible_person_is_not_forgotten():
+    identifier = Identifier(FakeEmbedder({0.1: 0}), Gallery())
+    assert play(identifier, 0, 3600, seen(1)) == [1]
+    assert list(identifier.state()["people"]) == ["1"]
+
+
+def test_state_of_a_busy_day_is_quick():
+    rng = np.random.default_rng(0)
+    gallery = Gallery(threshold=0.99)
+    gallery.restore({"next": 1001, "people": {str(n): rng.normal(size=512).tolist() for n in range(1, 1001)}})
+    spent = []
+    for _ in range(3):
+        started = time.thread_time()
+        gallery.state()
+        spent.append(time.thread_time() - started)
+    # Dipanggil dari thread deteksi. Di laptop sekitar 0,06 detik, dan 0,3 detik jika dibulatkan satu per satu.
+    assert min(spent) < 0.15
+
+
+def test_track_that_moved_to_someone_else_gets_another_number():
+    embedder = FakeEmbedder({0.1: 0})
+    identifier = Identifier(embedder, Gallery())
+    play(identifier, 0, 5, seen(1))
+    identifier.learn([Crossing(1, 1, 0, "in", 1)])
+    embedder.looks[0.1] = 90
+    assert play(identifier, 5, 100, seen(1)) == [2]
+    assert not identifier.assign(105 * STEP, IMAGE, [seen(1)])[0].returning
+    # Orang pertama bisa mendapat nomornya kembali.
+    embedder.looks[0.7] = 0
+    assert play(identifier, 106, 5, seen(1), seen(2, x=0.7)) == [2, 1]
+
+
+def test_track_that_moved_to_a_known_person_gets_that_number():
+    embedder = FakeEmbedder({0.1: 0, 0.7: 50})
+    identifier = Identifier(embedder, Gallery())
+    play(identifier, 0, 5, seen(1))
+    play(identifier, 40, 5, seen(2, x=0.7))
+    embedder.looks[0.1] = 50
+    # Tidak terlalu berbeda dari orang 1, tetapi jelas orang 2.
+    assert play(identifier, 80, 5, seen(3)) == [2]
+    embedder.looks[0.1] = 0
+    play(identifier, 120, 5, seen(4))
+    embedder.looks[0.1] = 50
+    assert play(identifier, 125, 100, seen(4)) == [2]
+
+
+def test_other_pose_keeps_the_number():
+    """Kemiripan 0,64: di bawah ambang, tetapi tidak mirip orang lain mana pun."""
+    embedder = FakeEmbedder({0.1: 0})
+    identifier = Identifier(embedder, Gallery())
+    play(identifier, 0, 5, seen(1))
+    embedder.looks[0.1] = 50
+    assert play(identifier, 5, 200, seen(1)) == [1]
+
+
+def test_new_day_keeps_only_visible_people():
+    """Yang sedang mengantre lewat pergantian hari tidak boleh menjadi dua orang."""
+    identifier = Identifier(FakeEmbedder({0.1: 0, 0.4: 60, 0.7: 120}), Gallery())
+    play(identifier, 0, 5, seen(1), seen(2, x=0.7))
+    identifier.learn([Crossing(1, 1, 0, "in", 1), Crossing(1, 2, 0, "in", 2)])
+    play(identifier, 5, 1, seen(2, x=0.7))
+    identifier.new_day()
+    (track,) = identifier.assign(6 * STEP, IMAGE, [seen(2, x=0.7)])
+    assert (track.person, track.returning) == (2, False)
+    assert list(identifier.state()["people"]) == ["2"]
+    assert play(identifier, 7, 5, seen(2, x=0.7), seen(3, x=0.4)) == [2, 3]

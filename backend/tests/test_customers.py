@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
-from app.customers import business_day, customers, heatmap, purge_states, summary
+from app.customers import business_day, customers, day_start, heatmap, purge_states, summary
 from app.models import ModuleState, ZoneKind
 
 DAY = date(2026, 12, 24)
@@ -228,3 +228,24 @@ def test_purge_states(db, make_store, make_camera):
         (cameras["Asia/Jakarta"], "hari1"),
         (cameras["Asia/Jayapura"], "hari1"),
     }
+
+
+def test_states_of_a_store_open_past_midnight_stay_until_it_closes(db, make_store, make_camera):
+    camera = make_camera(make_store(opens_at=time(17), closes_at=time(2)))
+    db.add(ModuleState(camera_id=camera.id, module="_reid", day=DAY, state={}))
+    db.commit()
+    purge_states(db, jakarta(25, 59))
+    assert db.query(ModuleState).count() == 1
+    purge_states(db, jakarta(26, 0))
+    assert db.query(ModuleState).count() == 0
+
+
+@pytest.mark.parametrize("opens, closes", [(None, None), (8, 22), (17, 2), (9, 9), (17, 0)])
+def test_day_start_matches_business_day(make_store, opens, closes):
+    """Mesin analitik memakai `day_start`, halaman memakai `business_day`. Harinya harus sama."""
+    store = make_store(opens_at=opens and time(opens), closes_at=None if closes is None else time(closes))
+    for minutes in range(0, 48 * 60, 30):
+        now = jakarta(0, minutes)
+        local = now + timedelta(hours=7)
+        day = local.date() - timedelta(days=local.time() < day_start(store))
+        assert day == business_day(store, now), local

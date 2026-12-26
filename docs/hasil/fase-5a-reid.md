@@ -46,8 +46,23 @@ Orang yang sebenarnya terlihat sekitar 13, dihitung sekilas dari potongan gambar
 1. Kotak yang hampir seluruhnya tertutup kotak lain tidak dipakai mengenali, dan tidak dianggap bukti bahwa keduanya orang berbeda.
 2. Dua calon yang sama miripnya tidak dianggap saingan, jika keduanya juga mirip satu sama lain dan belum pernah terlihat bersamaan. Mereka mungkin satu orang yang terlanjur punya dua nomor.
 
+## Nomor saat video diputar berulang
+
+Orangnya sama di setiap putaran (157 detik). Diukur setelah tiga perbaikan: nomor ganda digabung, pelacakan yang pindah orang diperiksa ulang, dan orang yang tidak pernah masuk lewat pintu dilupakan setelah 10 menit tidak terlihat.
+
+| Putaran | Nomor yang pernah dipakai | Orang yang diingat |
+|---|---|---|
+| 1 | 39 | 33 |
+| 2 | 64 | 46 |
+| 3 | 76 | 44 |
+| 4 | 87 | 43 |
+
+Yang diingat berhenti bertambah, jadi memori dan ukuran simpanan terbatas. Nomor baru tetap muncul untuk orang yang sama. Untuk hitungan pengunjung, ini hanya berpengaruh pada orang yang melewati pintu.
+
 ## Batas
 
+- **Jumlah pengunjung dan yang kembali adalah perkiraan, dan bisa salah ke dua arah.** Orang yang mendapat nomor baru setelah masuk akan terhitung sebagai pengunjung baru saat kembali. Sebaliknya, 1,9% pasangan orang berbeda lolos ambang, dan peluang itu berlaku untuk setiap orang yang diingat. Jadi makin ramai harinya, makin besar kemungkinan pengunjung baru dianggap kembali. Besarnya belum diukur.
+- Task 8 perlu video panjang dengan banyak orang berbeda yang lewat pintu, lalu melaporkan berapa yang salah dianggap kembali dan berapa yang salah dianggap baru, dibandingkan dengan jumlah orang yang diingat.
 - Satu orang masih bisa mendapat beberapa nomor, terutama saat berganti posisi dari duduk ke berdiri. Pengunjung yang kembali lalu bisa terhitung sebagai pengunjung baru.
 - Dua orang yang saling menutupi masih bisa tertukar.
 - Batas aturan disetel pada video yang sama dengan yang dinilai, jadi hasil di video lain bisa lebih buruk.

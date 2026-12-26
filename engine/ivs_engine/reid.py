@@ -27,6 +27,15 @@ THREADS = 4
 
 FRAMES = 5
 UPDATE_MS = 10_000
+# Ciri yang tidak cocok diperiksa lagi secepat ini, sebanyak ini, sebelum nomornya diragukan.
+DOUBT_MS = 1_000
+DOUBTS = 3
+# Orang yang sama hampir selalu di atas ini, walaupun berganti posisi. Lihat docs/hasil/fase-5a-reid.md.
+DIFFERENT = 0.55
+# Yang tidak pernah masuk lewat pintu dilupakan setelah selama ini tidak terlihat. Mengingatnya tidak
+# mengubah hitungan, sedangkan makin banyak yang diingat, makin mudah orang baru salah dikenali.
+FORGET_MS = 600_000
+TIDY_MS = 10_000
 MIN_HEIGHT = 64
 # Kotak sedekat ini dari tepi gambar dianggap terpotong.
 EDGE = 0.005
@@ -101,8 +110,8 @@ class Gallery:
             best, person = ranked[0]
             close = [other for likeness, other in ranked[1:] if best - likeness < self._margin]
             if all(self._maybe_same(person, other) for other in close):
-                if any(self.has_entered(other) for other in close):
-                    self.entered(person)
+                for other in close:
+                    self._merge(person, other)
                 return person, self.has_entered(person)
         person = self._next
         self._next += 1
@@ -115,15 +124,62 @@ class Gallery:
         alike = float(self._people[one] @ self._people[other]) >= self._threshold
         return alike and _pair(one, other) not in self._apart
 
+    def _merge(self, person: int, other: int) -> None:
+        if other in self._entered:
+            self._entered.add(person)
+        self._became[other] = person
+        self._apart |= {
+            _pair(person, one if two == other else two) for one, two in self._apart if other in (one, two)
+        }
+        self._drop({other})
+
+    def _drop(self, people: set[int]) -> None:
+        self._entered -= people
+        self._apart = {pair for pair in self._apart if people.isdisjoint(pair)}
+        for person in people:
+            del self._people[person]
+
+    def current(self, person: int) -> int:
+        """Nomor yang berlaku sekarang, setelah nomor ganda digabung."""
+        while person in self._became:
+            person = self._became[person]
+        return person
+
     def separate(self, one: int, other: int) -> None:
         """Keduanya terlihat bersamaan, jadi pasti dua orang."""
         self._apart.add(_pair(one, other))
 
-    def update(self, person: int, vector: np.ndarray) -> None:
-        """Ciri yang terlalu berbeda diabaikan: mungkin tertutup orang lain, atau pelacakannya tertukar."""
+    def forget(self, old: Iterable[int]) -> None:
+        """Yang pernah masuk tetap diingat sampai harinya berakhir."""
+        self._drop({person for person in old if person in self._people} - self._entered)
+
+    def people(self) -> set[int]:
+        return set(self._people)
+
+    def keep_only(self, people: set[int]) -> None:
+        """Hari baru. Yang masih terlihat tetap memakai nomornya, tetapi belum masuk hari ini."""
+        self._entered = set()
+        self._drop(self.people() - people)
+        self._became = {}
+        self._next = max(self._people, default=0) + 1
+
+    def update(self, person: int, vector: np.ndarray) -> bool:
+        """False jika cirinya terlalu berbeda, dan ciri lama dipertahankan."""
         known = self._people[person]
-        if float(known @ _unit(vector)) >= self._threshold:
-            self._people[person] = _unit(KEEP * known + (1 - KEEP) * _unit(vector))
+        if float(known @ _unit(vector)) < self._threshold:
+            return False
+        self._people[person] = _unit(KEEP * known + (1 - KEEP) * _unit(vector))
+        return True
+
+    def is_someone_else(self, person: int, vector: np.ndarray, visible: set[int]) -> bool:
+        """Jelas bukan orang ini, atau lebih cocok dengan orang lain yang sedang tidak terlihat."""
+        vector = _unit(vector)
+        likeness = float(self._people[person] @ vector)
+        return likeness < DIFFERENT or any(
+            float(known @ vector) >= self._threshold
+            for other, known in self._people.items()
+            if other != person and other not in visible and not self._maybe_same(person, other)
+        )
 
     def entered(self, person: int) -> None:
         if person in self._people:
@@ -138,13 +194,15 @@ class Gallery:
             "entered": sorted(self._entered),
             "apart": [list(pair) for pair in sorted(self._apart)],
             "people": {
-                str(person): [round(float(value), 4) for value in vector] for person, vector in self._people.items()
+                str(person): np.round(vector.astype(np.float64), 4).tolist()
+                for person, vector in self._people.items()
             },
         }
 
     def restore(self, state: dict) -> None:
         """Isi kosong berarti mulai dari awal."""
         self._next: int = state.get("next", 1)
+        self._became: dict[int, int] = {}
         self._entered = set(state.get("entered", ()))
         self._apart = {_pair(*pair) for pair in state.get("apart", ())}
         self._people = {
@@ -161,6 +219,8 @@ class _Known:
     person: int | None = None
     features: list[np.ndarray] = field(default_factory=list)
     updated_ms: int = 0
+    # Ciri yang berturut-turut tidak cocok dengan nomornya.
+    doubts: list[np.ndarray] = field(default_factory=list)
     # Orang yang pernah terlihat bersamanya, jadi pasti bukan dia.
     met: set[int] = field(default_factory=set)
 
@@ -171,13 +231,20 @@ class Identifier:
     def __init__(self, embedder: Embeds, gallery: Gallery) -> None:
         self._embedder, self._gallery = embedder, gallery
         self._tracks: dict[int, _Known] = {}
+        self._seen_ms: dict[int, int] = {}
+        self._last_ms = self._tidied_ms = 0
 
     def assign(self, t_ms: int, image: np.ndarray, tracks: Sequence[Track]) -> list[Track]:
         self._tracks = {id: known for id, known in self._tracks.items() if 0 <= t_ms - known.seen_ms <= GAP_MS}
         here = [self._tracks.setdefault(track.id, _Known()) for track in tracks]
         for known, track in zip(here, tracks):
             known.seen_ms, known.box = t_ms, track.box
+        for known in self._tracks.values():
+            self._refresh(known)
         self._remember_company(here)
+        self._last_ms = t_ms
+        self._seen_ms |= {known.person: t_ms for known in here if known.person is not None}
+        self._tidy(t_ms)
         wanted = [
             (known, track.box)
             for known, track in zip(here, tracks)
@@ -199,37 +266,73 @@ class Identifier:
         """Yang baru masuk akan dianggap kembali pada lintasan berikutnya."""
         for record in records:
             if isinstance(record, Crossing) and record.direction == "in" and record.person is not None:
-                self._gallery.entered(record.person)
+                self._gallery.entered(self._gallery.current(record.person))
 
     def state(self) -> dict:
         return self._gallery.state()
 
     def restore(self, state: dict) -> None:
         self._gallery.restore(state)
-        self._tracks = {}
+        self._tracks, self._seen_ms = {}, {}
+
+    def new_day(self) -> None:
+        """Semua dilupakan kecuali yang sedang terlihat, supaya orang yang sedang mengantre tidak
+        terhitung dua kali."""
+        self._tracks = {id: known for id, known in self._tracks.items() if known.seen_ms == self._last_ms}
+        self._gallery.keep_only({known.person for known in self._tracks.values() if known.person is not None})
+        for known in self._tracks.values():
+            known.met &= self._gallery.people()
+
+    def _tidy(self, t_ms: int) -> None:
+        if 0 <= t_ms - self._tidied_ms < TIDY_MS:
+            return
+        self._tidied_ms = t_ms
+        people = self._gallery.people()
+        # Setelah mesin dimulai ulang, waktunya dihitung dari awal.
+        self._seen_ms = {person: self._seen_ms.get(person, t_ms) for person in people}
+        self._gallery.forget(person for person, seen in self._seen_ms.items() if t_ms - seen > FORGET_MS)
+
+    def _refresh(self, known: _Known) -> None:
+        """Nomor ganda bisa sudah digabung, dan nomor lama bisa sudah dilupakan."""
+        if known.person is not None:
+            known.person = self._gallery.current(known.person)
+        known.met = {self._gallery.current(person) for person in known.met}
 
     def _look(self, known: _Known, vector: np.ndarray, t_ms: int, here: list[_Known]) -> None:
         if known.person is not None:
-            self._gallery.update(known.person, vector)
-            known.updated_ms = t_ms
+            self._check(known, vector, t_ms, here)
             return
         known.features.append(vector)
         if len(known.features) < FRAMES:
             return
-        person, _returning = self._gallery.match(
-            np.mean(known.features, axis=0),
-            known.met | {other.person for other in here if other.person is not None},
-        )
+        person, _returning = self._gallery.match(np.mean(known.features, axis=0), known.met | _people(here))
+        self._seen_ms[person] = t_ms
         for other in self._tracks.values():
+            self._refresh(other)
             # Pelacakan lama orang ini. Kalau muncul lagi, ia dikenali dari awal.
             if other.person == person:
                 other.person = None
         known.person, known.updated_ms, known.features = person, t_ms, []
         self._remember_company(here)
 
+    def _check(self, known: _Known, vector: np.ndarray, t_ms: int, here: list[_Known]) -> None:
+        """Pelacakan bisa pindah ke orang lain, jadi nomornya diperiksa terus."""
+        known.updated_ms = t_ms
+        if self._gallery.update(known.person, vector):
+            known.doubts = []
+            return
+        known.doubts.append(vector)
+        if len(known.doubts) < DOUBTS:
+            known.updated_ms = t_ms - UPDATE_MS + DOUBT_MS
+            return
+        doubted, known.doubts = np.mean(known.doubts, axis=0), []
+        if self._gallery.is_someone_else(known.person, doubted, known.met | _people(here)):
+            known.person, known.features, known.met = None, [], set()
+
     def _remember_company(self, here: list[_Known]) -> None:
         for one, other in itertools.combinations(here, 2):
-            if _covered(one.box, other.box):
+            # Selama nomornya diragukan, kebersamaannya bukan bukti apa pun.
+            if one.doubts or other.doubts or _covered(one.box, other.box):
                 continue
             if other.person is not None:
                 one.met.add(other.person)
@@ -237,6 +340,10 @@ class Identifier:
                 other.met.add(one.person)
                 if other.person is not None:
                     self._gallery.separate(one.person, other.person)
+
+
+def _people(tracks: Iterable[_Known]) -> set[int]:
+    return {known.person for known in tracks if known.person is not None}
 
 
 def usable(box: Box, image: np.ndarray) -> bool:

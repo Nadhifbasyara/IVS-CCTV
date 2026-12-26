@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time as Time, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
@@ -25,9 +25,10 @@ SAVE = """
 log = logging.getLogger(__name__)
 
 
-def day_of(t_ms: int, timezone: str) -> date:
-    """Tanggal di toko."""
-    return datetime.fromtimestamp(t_ms / 1000, UTC).astimezone(ZoneInfo(timezone)).date()
+def day_of(t_ms: int, timezone: str, starts_at: Time) -> date:
+    """Hari buka toko. Sebelum `starts_at` masih termasuk hari sebelumnya, sama seperti di website."""
+    local = datetime.fromtimestamp(t_ms / 1000, UTC).astimezone(ZoneInfo(timezone))
+    return local.date() - timedelta(days=local.time() < starts_at)
 
 
 class Store(Protocol):
@@ -57,6 +58,10 @@ class Remembers(Protocol):
     def restore(self, state: dict) -> None: ...
 
 
+class RemembersPeople(Remembers, Protocol):
+    def new_day(self) -> None: ...
+
+
 class Modules(Remembers, Protocol):
     def names(self) -> tuple[str, ...]: ...
 
@@ -69,10 +74,12 @@ class Memory:
         store: Store,
         camera: int,
         timezone: str,
-        reid: Remembers,
+        day_starts_at: Time,
+        reid: RemembersPeople,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._store, self._camera, self._timezone, self._reid, self._clock = store, camera, timezone, reid, clock
+        self._store, self._camera, self._reid, self._clock = store, camera, reid, clock
+        self._timezone, self._day_starts_at = timezone, day_starts_at
         self._day: date | None = None
         self._retry_at = 0.0
         self._kept_ms = 0
@@ -82,8 +89,14 @@ class Memory:
     def ready(self, t_ms: int, modules: Modules) -> bool:
         """False jika ingatan hari ini belum bisa dibaca. Sampai saat itu, orang tidak boleh diberi
         nomor, karena nomor yang sudah dipakai hari ini bisa terpakai lagi."""
-        day = day_of(t_ms, self._timezone)
+        day = day_of(t_ms, self._timezone, self._day_starts_at)
         if self._day is not None and day <= self._day:
+            return True
+        if self._day is not None:
+            self._day = day
+            self._reid.new_day()
+            # Langsung disimpan, supaya ciri orang kemarin ikut tertimpa.
+            self._kept_ms = 0
             return True
         if self._clock() < self._retry_at:
             return False
@@ -94,10 +107,9 @@ class Memory:
             log.warning("ingatan kamera %d belum terbaca (%s)", self._camera, type(error).__name__)
             self._retry_at = self._clock() + RETRY_SECONDS
             return False
-        first, self._day, self._kept_ms = self._day is None, day, t_ms
+        self._day, self._kept_ms = day, t_ms
         self._reid.restore(reid or {})
-        if first:
-            modules.restore({name: state for name, state in states.items() if state})
+        modules.restore({name: state for name, state in states.items() if state})
         return True
 
     def keep(self, t_ms: int, modules: Modules, now: bool = False) -> None:

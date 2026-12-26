@@ -81,7 +81,7 @@ class Detection:
         # Tidak ikut dibuat ulang saat kamera putus, supaya nomor orang tidak terpakai dua kali.
         self._tracker = PersonTracker(DETECT_FPS)
         self._identifier = Identifier(Embedder(MODELS_FOLDER / "osnet_x0_25.onnx"), Gallery())
-        self._memory = Memory(store, camera.id, camera.timezone, self._identifier)
+        self._memory = Memory(store, camera.id, camera.timezone, camera.day_starts_at, self._identifier)
         self._spent: list[tuple[float, float]] = []
         self._last_ms = 0
         self._worker = LatestWorker(self._work, DETECT_FPS)
