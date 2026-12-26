@@ -103,6 +103,8 @@ Zona yang mengikuti tempat duduk dicoba pada posisi orang yang sama, tanpa mengu
 
 Zona percobaan ini disetel pada video yang sama dengan yang dinilai, jadi hanya menunjukkan arah perbaikan, bukan ketepatan sistem.
 
+Setelah pengukuran ini, zona Meja 1, 2, dan 4 di "Area Makan" diganti dengan zona percobaan tersebut. Saat dilihat langsung sekitar 3 menit, Meja 4 tercatat terisi selama 40 detik lalu selesai, padahal tamunya tidak pergi. Orangnya kecil dan sering tidak terdeteksi YOLO11n, jadi satu kunjungan masih bisa terpecah.
+
 ### Nomor orang
 
 Dalam satu putaran video ada 125 pelacakan, yang digabung Re-ID menjadi 39 nomor. Orang yang terlihat pada satu waktu paling banyak 12, jadi satu orang masih sering mendapat beberapa nomor. Jumlah orang berbeda di seluruh video tidak dicatat manual.
