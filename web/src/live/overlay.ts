@@ -16,7 +16,27 @@ declare global {
   }
 }
 
-function draw(canvas: HTMLCanvasElement, video: HTMLVideoElement, boxes: Box[]) {
+const NUMBER_PX = 14
+
+/** Nomor orang di dalam sudut kiri atas kotaknya, supaya tetap terlihat di tepi gambar. */
+function drawNumbers(ctx: CanvasRenderingContext2D, boxes: Box[], pixel: number, color: string) {
+  const size = NUMBER_PX * pixel
+  const gap = 4 * pixel
+  ctx.font = `600 ${size}px system-ui, sans-serif`
+  ctx.textBaseline = 'middle'
+  for (const { x, y, person } of boxes) {
+    if (person === null) continue
+    const text = String(person)
+    const left = Math.max(x, 0) * ctx.canvas.width
+    const top = Math.max(y, 0) * ctx.canvas.height
+    ctx.fillStyle = 'rgb(0 0 0 / 0.75)'
+    ctx.fillRect(left, top, ctx.measureText(text).width + 2 * gap, size + gap)
+    ctx.fillStyle = color
+    ctx.fillText(text, left + gap, top + (size + gap) / 2)
+  }
+}
+
+function draw(canvas: HTMLCanvasElement, video: HTMLVideoElement, boxes: Box[], numbered: Box[]) {
   if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
@@ -25,9 +45,10 @@ function draw(canvas: HTMLCanvasElement, video: HTMLVideoElement, boxes: Box[]) 
   ctx.clearRect(0, 0, canvas.width, canvas.height)
   // Tebalnya 2 piksel di layar, berapa pun video diperkecil. Tepi gelap supaya terlihat di latar terang.
   const pixel = canvas.width / (canvas.clientWidth || canvas.width)
+  const detected = getComputedStyle(canvas).color
   const strokes = [
     { color: 'rgb(0 0 0 / 0.65)', width: 4 * pixel },
-    { color: getComputedStyle(canvas).color, width: 2 * pixel },
+    { color: detected, width: 2 * pixel },
   ]
   for (const { color, width } of strokes) {
     ctx.strokeStyle = color
@@ -36,6 +57,7 @@ function draw(canvas: HTMLCanvasElement, video: HTMLVideoElement, boxes: Box[]) 
       ctx.strokeRect(x * canvas.width, y * canvas.height, w * canvas.width, h * canvas.height)
     }
   }
+  drawNumbers(ctx, numbered, pixel, detected)
 }
 
 /**
@@ -49,11 +71,12 @@ export function startOverlay(options: {
   delayMs: () => number
   /** Jika mati, orang tetap dihitung. */
   showBoxes: () => boolean
+  showNumbers: () => boolean
   onFixedMode: () => void
   /** Dipanggil tiap detik. */
   onInfo: (info: VideoInfo) => void
 }): () => void {
-  const { video, canvas, buffer, delayMs, showBoxes, onFixedMode, onInfo } = options
+  const { video, canvas, buffer, delayMs, showBoxes, showNumbers, onFixedMode, onInfo } = options
   const perFrame: boolean = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
   let mode: SyncMode = 'exact'
   let firstFrameAt: number | null = null
@@ -92,7 +115,7 @@ export function startOverlay(options: {
     if (packet) sample = isSample(packet.source)
     people.add(now, packet && boxes.length)
     frames++
-    draw(canvas, video, showBoxes() ? boxes : [])
+    draw(canvas, video, showBoxes() ? boxes : [], showNumbers() ? boxes : [])
     if (import.meta.env.DEV) window.__ivsDebug = { mode, box: boxes[0] ?? null }
   }
 

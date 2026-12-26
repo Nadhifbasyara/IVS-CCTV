@@ -147,6 +147,18 @@ def test_viewer_gets_boxes_of_own_camera(client, camera, employee):
         assert viewer.receive_json()["t_ms"] == 5
 
 
+@pytest.mark.parametrize("role, shown", [(Role.employee, None), (Role.admin, 7), (Role.superadmin, 7)])
+def test_person_numbers_are_not_sent_to_employees(client, db, store, camera, make_user, role, shown):
+    login_as(client, db, make_user(role=role, store=None if role is Role.superadmin else store))
+    box = {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4, "conf": 0.9, "track_id": 3, "zone": None, "person": 7}
+    with (
+        client.websocket_connect(f"/ws/boxes/{camera.id}") as viewer,
+        client.websocket_connect("/internal/ingest", headers=INGEST) as engine,
+    ):
+        engine.send_text(json.dumps(json.loads(packet(camera.path)) | {"boxes": [box]}))
+        assert viewer.receive_json()["boxes"] == [box | {"person": shown}]
+
+
 def watch(client, camera, media_id):
     assert ask(client, path=camera.path, token=ticket(client, camera), media_id=media_id).status_code == 200
 

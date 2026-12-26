@@ -13,6 +13,8 @@ class Box:
     conf: float
     track_id: int | None = None
     zone: str | None = None
+    # Nomor orang dari Re-ID. Backend tidak meneruskannya ke pegawai.
+    person: int | None = None
 
 
 @dataclass(frozen=True)

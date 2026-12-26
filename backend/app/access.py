@@ -107,6 +107,12 @@ def may_watch(db: Session, token_hash: str, camera_id: int) -> bool:
         return False
 
 
+def sees_person_numbers(db: Session, token_hash: str) -> bool:
+    """Nomor orang dari Re-ID hanya untuk admin dan superadmin."""
+    session = find_session_by_hash(db, token_hash)
+    return session is not None and session.user.role is not Role.employee
+
+
 def end_sessions(
     db: Session, *, user_id: int | None = None, store_id: int | None = None, except_hash: str | None = None
 ) -> list[str]:

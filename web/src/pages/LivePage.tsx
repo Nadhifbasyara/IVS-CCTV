@@ -36,6 +36,7 @@ export function LivePage() {
   )
   const [showBoxes, setShowBoxes] = useSavedFlag('ivs.showBoxes')
   const [showZones, setShowZones] = useSavedFlag('ivs.showZones')
+  const [showNumbers, setShowNumbers] = useSavedFlag('ivs.showNumbers', false)
   const [players, setPlayers] = useState<Players>({})
 
   const onStatus = useCallback<OnStatus>(
@@ -70,6 +71,8 @@ export function LivePage() {
     )
   }
 
+  // Backend juga tidak mengirim nomornya ke pegawai.
+  const mayNumber = user.role !== 'employee'
   const toggles = (
     <div className="view-toggles">
       <label className="check">
@@ -80,6 +83,12 @@ export function LivePage() {
         <input type="checkbox" checked={showZones} onChange={(event) => setShowZones(event.target.checked)} />
         Zona
       </label>
+      {mayNumber && (
+        <label className="check" title="Nomor perkiraan. Satu orang bisa mendapat nomor lain setelah hilang dari gambar.">
+          <input type="checkbox" checked={showNumbers} onChange={(event) => setShowNumbers(event.target.checked)} />
+          Nomor
+        </label>
+      )}
     </div>
   )
   const view = (camera: Camera) => ({
@@ -89,6 +98,7 @@ export function LivePage() {
     areas: (areas ?? []).map((area) => (areasError ? { ...area, status: 'unknown' as const } : area)),
     now: areasAt ?? now,
     showBoxes,
+    showNumbers: mayNumber && showNumbers,
     showZones,
     onStatus,
   })

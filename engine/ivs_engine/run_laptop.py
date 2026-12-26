@@ -20,7 +20,7 @@ import psycopg
 from ivs_engine.cameras import CameraConfig, changes, fetch_cameras, fetch_zones
 from ivs_engine.clock import FrameTime
 from ivs_engine.marker import find_red_square
-from ivs_engine.modules import Frame, ModuleRunner, load_modules
+from ivs_engine.modules import Frame, ModuleRunner, load_modules, numbered_boxes
 from ivs_engine.packet import Box, BoxPacket
 from ivs_engine.pipeline import CameraPipeline, Gst
 from ivs_engine.publish import QUEUE_SIZE, publish, put_latest
@@ -105,7 +105,7 @@ class Detection:
         if self._memory.ready(t_ms, runner):
             tracks = self._identifier.assign(t_ms, image, tracks)
         self._time(detected - started, time.monotonic() - detected)
-        self._send(self._path, frame, tuple(track.box for track in tracks))
+        self._send(self._path, frame, numbered_boxes(tracks))
         records = runner.update(Frame(t_ms, tuple(tracks)))
         self._identifier.learn(records)
         self._recorder.put(records)
@@ -180,7 +180,7 @@ async def main() -> None:
             boxes: tuple[Box, ...]
             if mode == "sample":
                 tracks = sample_tracks(path, frame.t_ms)
-                boxes = tuple(track.box for track in tracks)
+                boxes = numbered_boxes(tracks)
                 if runner is not None:
                     # Waktu asli, sebelum digeser DEBUG_OFFSET_MS.
                     recorder.put(runner.update(Frame(frame.t_ms, tracks)))

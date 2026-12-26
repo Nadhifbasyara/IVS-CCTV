@@ -1,10 +1,11 @@
 import asyncio
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from app.access import SESSION_COOKIE, CurrentSession, current_user, get_camera, may_watch
+from app.access import SESSION_COOKIE, CurrentSession, current_user, get_camera, may_watch, sees_person_numbers
 from app.analytics_status import Status
 from app.db import Db, open_session
 from app.models import Camera
@@ -44,9 +45,17 @@ async def _wait_disconnect(ws: WebSocket) -> None:
         pass
 
 
-async def _send_queue(ws: WebSocket, queue: asyncio.Queue[str]) -> None:
+def _without_persons(message: str) -> str:
+    packet = json.loads(message)
+    for box in packet["boxes"]:
+        box["person"] = None
+    return json.dumps(packet)
+
+
+async def _send_queue(ws: WebSocket, queue: asyncio.Queue[str], persons: bool) -> None:
     while True:
-        await ws.send_text(await queue.get())
+        message = await queue.get()
+        await ws.send_text(message if persons else _without_persons(message))
 
 
 @router.websocket("/ws/boxes/{camera_id}")
@@ -54,9 +63,9 @@ async def boxes(ws: WebSocket, camera_id: int) -> None:
     state = ws.app.state
     session_hash = hash_token(ws.cookies.get(SESSION_COOKIE, ""))
 
-    def allowed() -> bool:
+    def rights() -> tuple[bool, bool]:
         with open_session(state.engine) as db:
-            return may_watch(db, session_hash, camera_id)
+            return may_watch(db, session_hash, camera_id), sees_person_numbers(db, session_hash)
 
     path = Camera(id=camera_id).path
     loop = asyncio.get_running_loop()
@@ -66,11 +75,14 @@ async def boxes(ws: WebSocket, camera_id: int) -> None:
     queue = state.relay.subscribe(path)
     tasks: list[asyncio.Task] = []
     try:
-        if not await run_in_threadpool(allowed):
+        # Cukup sekali, karena peran akun tidak bisa diubah.
+        allowed, persons = await run_in_threadpool(rights)
+        if not allowed:
             await ws.close(status.WS_1008_POLICY_VIOLATION)
             return
         await ws.accept()
-        tasks = [asyncio.create_task(job) for job in (_wait_disconnect(ws), _send_queue(ws, queue), revoked.wait())]
+        jobs = (_wait_disconnect(ws), _send_queue(ws, queue, persons), revoked.wait())
+        tasks = [asyncio.create_task(job) for job in jobs]
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         if revoked.is_set():
             await ws.close(status.WS_1008_POLICY_VIOLATION)

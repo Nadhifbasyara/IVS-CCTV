@@ -31,6 +31,7 @@ class Box(BaseModel):
     conf: float
     track_id: int | None
     zone: str | None
+    person: int | None = None
 
 
 class BoxPacket(BaseModel):

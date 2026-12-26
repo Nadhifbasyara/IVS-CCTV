@@ -29,6 +29,8 @@ type Props = {
   /** Waktu status area terakhir diambil. */
   now: Date
   showBoxes: boolean
+  /** Nomor orang dari Re-ID. */
+  showNumbers: boolean
   showZones: boolean
   /** Fungsinya harus tetap sama di setiap render. */
   onStatus: (cameraId: number, status: PlayerStatus | undefined) => void
@@ -39,7 +41,18 @@ type Props = {
 }
 
 /** Pasang `key={camera.id}` supaya pengaturan kamera lain tidak terbawa. */
-export function LivePlayer({ camera, zones, areas, now, showBoxes, showZones, onStatus, enlargeTo, showSpecs }: Props) {
+export function LivePlayer({
+  camera,
+  zones,
+  areas,
+  now,
+  showBoxes,
+  showNumbers,
+  showZones,
+  onStatus,
+  enlargeTo,
+  showSpecs,
+}: Props) {
   const cameraId = camera.id
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -49,10 +62,14 @@ export function LivePlayer({ camera, zones, areas, now, showBoxes, showZones, on
   const [delayMs, setDelayMs] = useState(() => savedDelay(cameraId))
   const delayRef = useRef(delayMs)
   const showBoxesRef = useRef(showBoxes)
+  const showNumbersRef = useRef(showNumbers)
 
   useEffect(() => {
     showBoxesRef.current = showBoxes
   }, [showBoxes])
+  useEffect(() => {
+    showNumbersRef.current = showNumbers
+  }, [showNumbers])
   useEffect(() => onStatus(cameraId, status), [onStatus, cameraId, status])
   useEffect(() => () => onStatus(cameraId, undefined), [onStatus, cameraId])
 
@@ -121,6 +138,7 @@ export function LivePlayer({ camera, zones, areas, now, showBoxes, showZones, on
       buffer,
       delayMs: () => delayRef.current,
       showBoxes: () => showBoxesRef.current,
+      showNumbers: () => showNumbersRef.current,
       onFixedMode: () => setApproximate(true),
       onInfo: setInfo,
     })

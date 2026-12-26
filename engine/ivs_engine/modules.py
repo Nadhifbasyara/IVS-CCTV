@@ -47,6 +47,11 @@ class Frame:
     tracks: tuple[Track, ...]
 
 
+def numbered_boxes(tracks: Iterable[Track]) -> tuple[Box, ...]:
+    """Kotak untuk website, beserta nomor orangnya."""
+    return tuple(replace(track.box, person=track.person) for track in tracks)
+
+
 class Analyzer(Protocol):
     def __init__(self, zones: Sequence[ZoneConfig]) -> None: ...
     def set_zones(self, zones: Sequence[ZoneConfig]) -> None: ...

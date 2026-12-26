@@ -6,6 +6,8 @@ export type Box = {
   conf: number
   track_id: number | null
   zone: string | null
+  /** Nomor orang dari Re-ID. Selalu null untuk pegawai, dan selama orangnya belum dikenali. */
+  person: number | null
 }
 
 export type BoxPacket = {
