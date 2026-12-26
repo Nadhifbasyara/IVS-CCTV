@@ -1,5 +1,5 @@
 import { PeopleCounter, type Count } from './count'
-import type { Box, BoxBuffer, BoxPacket } from './sync'
+import { isSample, type Box, type BoxBuffer, type BoxPacket } from './sync'
 
 export type SyncMode = 'exact' | 'fixed'
 
@@ -89,7 +89,7 @@ export function startOverlay(options: {
     if (rtp !== undefined) packet = buffer.atRtp(rtp)
     else if (mode === 'fixed') packet = delayedPacket(now)
     const boxes = packet?.boxes ?? []
-    if (packet) sample = packet.source !== 'deepstream'
+    if (packet) sample = isSample(packet.source)
     people.add(now, packet && boxes.length)
     frames++
     draw(canvas, video, showBoxes() ? boxes : [])

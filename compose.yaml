@@ -51,10 +51,14 @@ services:
       INGEST_TOKEN: ${INGEST_TOKEN:?isi INGEST_TOKEN di .env}
       MEDIA_TOKEN: ${MEDIA_TOKEN:?isi MEDIA_TOKEN di .env}
       ENGINE_MODE: ${ENGINE_MODE:-sample}
+      # Hanya untuk ENGINE_MODE=detect.
+      DETECT_CAMERA: ${DETECT_CAMERA:-}
+      MODEL_SIZE: ${MODEL_SIZE:-n}
       LOG_PACKETS: ${LOG_PACKETS:-0}
       DEBUG_OFFSET_MS: ${DEBUG_OFFSET_MS:-0}
     volumes:
       - ./engine:/app:ro
+      - ./models:/models:ro
 
   db:
     image: postgres:16-alpine

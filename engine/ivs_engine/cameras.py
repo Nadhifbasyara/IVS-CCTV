@@ -35,13 +35,16 @@ def fetch_cameras(backend_url: str, token: str) -> dict[str, CameraConfig]:
     }
 
 
+def parse_zone(zone: dict) -> ZoneConfig:
+    points = tuple((x, y) for x, y in zone["points"])
+    return ZoneConfig(zone["id"], zone["kind"], points, zone["empty_after_seconds"] * 1000)
+
+
 def fetch_zones(backend_url: str, token: str) -> dict[str, list[ZoneConfig]]:
     """Zona per nama aliran."""
     zones: dict[str, list[ZoneConfig]] = {}
     for zone in _get(backend_url, token, "zones"):
-        points = tuple((x, y) for x, y in zone["points"])
-        config = ZoneConfig(zone["id"], zone["kind"], points, zone["empty_after_seconds"] * 1000)
-        zones.setdefault(zone["path"], []).append(config)
+        zones.setdefault(zone["path"], []).append(parse_zone(zone))
     return zones
 
 

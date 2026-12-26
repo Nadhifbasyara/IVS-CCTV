@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { connectBoxes } from './boxes'
 import { PeopleCounter, type Count } from './count'
+import { isSample } from './sync'
 
 const REFRESH_MS = 1000
 
@@ -11,7 +12,7 @@ export function useCameraCount(cameraId: number): Count | null | undefined {
     const people = new PeopleCounter()
     let sample = false
     const disconnect = connectBoxes(cameraId, ({ boxes, source }) => {
-      sample = source !== 'deepstream'
+      sample = isSample(source)
       people.add(performance.now(), boxes.length)
     })
     const timer = setInterval(() => {

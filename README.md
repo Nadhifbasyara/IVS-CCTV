@@ -34,6 +34,24 @@ Tanpa data contoh, buat superadmin pertama dengan perintah berikut. Perintah yan
 docker compose exec backend python -m app.cli create-superadmin USERNAME "Nama Lengkap"
 ```
 
+## Deteksi orang sungguhan di laptop
+
+Hanya satu kamera, paling banyak 5 frame per detik, memakai CPU.
+
+1. Siapkan model sekali saja, lihat [`tools/models/README.md`](tools/models/README.md).
+2. Di `.env`, isi `ENGINE_MODE=detect` dan `DETECT_CAMERA=cam-<nomor kamera>`. Nomor kamera sama dengan `id` di database.
+3. Jalankan `docker compose up -d --build engine`.
+
+Kembalikan `ENGINE_MODE=sample` untuk memakai data contoh lagi. Data asli dan data contoh pada hari yang sama tidak dicampur: begitu ada data asli, data contoh hari itu tidak ditampilkan.
+
+Untuk mengukur ketepatan dari file video, tanpa layanan lain:
+
+```
+docker compose run --rm --no-deps -v ./media:/media:ro engine python3 -m ivs_engine.replay /media/resto1.mp4 --zones /media/zones.json
+```
+
+`zones.json` berisi daftar `{"id", "kind", "points", "empty_after_seconds"}`, dengan titik bernilai 0-1.
+
 ## Menyiapkan Telegram
 
 Tanpa langkah ini, alert hanya tampil di website.
@@ -48,7 +66,7 @@ Admin langsung menerima alert tokonya. Superadmin dan pegawai perlu menyalakan "
 ## Menjalankan tes
 
 ```
-docker compose run --rm --no-deps engine python3 -m pytest
+docker compose run --rm --no-deps -v ./media:/media:ro -v ./docs:/docs:ro engine python3 -m pytest
 docker compose run --rm backend python -m pytest
 cd web
 npm ci

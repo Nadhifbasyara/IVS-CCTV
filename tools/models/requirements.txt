@@ -1,0 +1,4 @@
+ultralytics==8.4.258
+onnx==1.24.0
+onnxruntime==1.32.0
+huggingface_hub

@@ -13,8 +13,11 @@ export type BoxPacket = {
   t_ms: number
   rtp: number
   boxes: Box[]
-  source: 'deepstream' | 'sample' | 'marker'
+  source: 'deepstream' | 'python' | 'sample' | 'marker'
 }
+
+/** Orang buatan atau kotak uji, bukan hasil deteksi. */
+export const isSample = (source: BoxPacket['source']) => source === 'sample' || source === 'marker'
 
 const RTP_TICKS_PER_MS = 90
 const KEEP_MS = 10_000

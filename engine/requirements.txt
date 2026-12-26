@@ -1,0 +1,6 @@
+onnxruntime==1.32.0
+trackers==2.7.1
+supervision==0.34.2
+numpy==2.5.5
+scipy==1.18.1
+opencv-python==5.1.0.95

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { BoxBuffer, rtpDeltaMs, type Box } from './sync'
+import { BoxBuffer, isSample, rtpDeltaMs, type Box } from './sync'
 
 const box: Box = { x: 0, y: 0, w: 0.1, h: 0.1, conf: 1, track_id: null, zone: null }
 // Waktu dan nomor RTP berjalan bersama: 90 hitungan RTP per milidetik.
@@ -51,4 +51,8 @@ test('paket sebelum kamera tersambung ulang dibuang', () => {
 test('kosong', () => {
   expect(new BoxBuffer().newest()).toBeNull()
   expect(new BoxBuffer().atRtp(0)).toBeNull()
+})
+
+test('hanya orang buatan dan kotak uji yang diberi label contoh', () => {
+  expect((['sample', 'marker', 'python', 'deepstream'] as const).map(isSample)).toEqual([true, true, false, false])
 })
